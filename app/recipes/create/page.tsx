@@ -6,16 +6,16 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
   title: "Create Recipe",
-  description: "Compose a custom recipe draft with ingredients, quantities, and units.",
+  description: "Compose a custom recipe draft with ingredients, quantities, units, and a live preview summary.",
 };
 
 export default function CreateRecipePage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
-        eyebrow="Recipe Builder"
-        title="Create Recipe"
-        description="Assemble a recipe name, servings, and ingredient measurements. This interface is a frontend skeleton; saving is simulated locally."
+        eyebrow="Recipe Studio"
+        title="Create a Recipe"
+        description="Build a meal from the pantry up with structured ingredient rows, quick-add suggestions, and a live draft summary. Saving is simulated locally until a backend is connected."
         actions={
           <Link
             href="/recipes"

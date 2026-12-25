@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -10,132 +11,136 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { HERO_MEDIA } from "@/data/placeholders";
 
 export const metadata: Metadata = {
   title: "Virtual Kitchen",
-  description: "Reserved workspace for the future interactive 3D Virtual Kitchen.",
+  description: "Architectural preview of the upcoming interactive 3D Virtual Kitchen experience.",
 };
 
-const PLANNED_FEATURES = [
+const PLANNED_CAPABILITIES = [
   {
-    title: "Interactive Prep Bench",
+    step: "01",
+    title: "Spatial Prep Counter",
     description:
-      "Space reserved for placing ingredients, cookware, and portion guides on a live 3D countertop.",
+      "Arrange fresh ingredients, prep bowls, and cookware across a sunlit interactive countertop before you begin cooking.",
   },
   {
+    step: "02",
     title: "Visual Portion Scaling",
     description:
-      "Adjust servings and preview relative ingredient quantities spatially before cooking.",
+      "Adjust servings and immediately see relative ingredient volumes change in harmony with your recipe builder draft.",
   },
   {
-    title: "Step-by-Step Station View",
+    step: "03",
+    title: "Guided Station Flow",
     description:
-      "Synchronize custom recipe steps with focused preparation zones and timers.",
+      "Move through chopping, roasting, and plating cues alongside timers tailored to the meal you designed.",
   },
 ] as const;
 
 export default function VirtualKitchenPage() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <PageHeader
-        eyebrow="Future 3D Space"
+        eyebrow="Future 3D Studio"
         title="Virtual Kitchen"
-        description="This workspace is reserved for the upcoming interactive 3D kitchen experience. No 3D engine or rendering dependencies are loaded in this milestone."
+        description="A calm visual introduction to our upcoming interactive 3D kitchen experience. Actual 3D rendering is intentionally deferred to a later milestone."
         actions={
           <Link
             href="/recipes/create"
-            className={buttonStyles({ variant: "outline", size: "md" })}
+            className={buttonStyles({ variant: "primary", size: "md" })}
           >
             Open Recipe Builder
           </Link>
         }
       />
 
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-muted/60 px-5 py-3 sm:px-6">
-          <div className="flex items-center gap-2">
-            <Badge variant="primary">Reserved Viewport</Badge>
-            <span className="text-xs text-muted-foreground">
-              3D Kitchen Canvas · Planned
+      {/* Immersive Photographic Concept Viewport */}
+      <section
+        aria-label="Virtual Kitchen concept showcase"
+        className="nc-animate-in overflow-hidden rounded-[2rem] border border-border bg-surface shadow-[var(--shadow-elevated)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-muted/70 px-5 py-3.5 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <Badge variant="primary">Concept Preview</Badge>
+            <span className="text-xs font-medium text-muted-foreground">
+              Interactive 3D Canvas · Not Yet Active
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs text-muted-foreground">
-              Camera Controls
-            </span>
-            <span className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs text-muted-foreground">
-              Ingredient Tray
-            </span>
-            <span className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs text-muted-foreground">
-              Lighting Presets
-            </span>
+            {["Orbit View", "Ingredient Tray", "Portion Scale"].map((control) => (
+              <span
+                key={control}
+                className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground"
+              >
+                {control}
+              </span>
+            ))}
           </div>
         </div>
 
-        <div className="relative flex min-h-[340px] flex-col items-center justify-center bg-background px-6 py-16 text-center sm:min-h-[420px]">
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface-muted sm:aspect-[16/9] lg:aspect-[21/10]">
+          <Image
+            src={HERO_MEDIA.virtualKitchen}
+            alt={HERO_MEDIA.virtualKitchenAlt}
+            fill
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            preload
+            className="object-cover"
+          />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-4 rounded-2xl border border-dashed border-border bg-[radial-gradient(circle_at_center,var(--primary-soft)_0%,transparent_65%)] opacity-70 sm:inset-6"
+            className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/10"
           />
 
-          <div className="relative z-10 max-w-md space-y-4">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface text-primary shadow-xs">
-              <svg
-                aria-hidden="true"
-                width="26"
-                height="26"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                <path d="m3.3 7 8.7 5 8.7-5" />
-                <path d="M12 22V12" />
-              </svg>
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-xl font-semibold tracking-tight text-foreground">
-                3D Virtual Kitchen Coming Soon
+          <div className="absolute right-6 bottom-6 left-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end lg:right-10 lg:bottom-8 lg:left-10">
+            <div className="max-w-xl space-y-2 text-white">
+              <Badge variant="glass">3D Experience Planned</Badge>
+              <h2 className="font-display text-2xl font-medium tracking-tight sm:text-3xl lg:text-4xl">
+                Designed for hands-on visual meal preparation.
               </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                This viewport container is ready to mount the future interactive
-                3D scene without altering navigation, layout spacing, or surrounding
-                controls.
+              <p className="text-sm leading-relaxed text-white/85 sm:text-base">
+                This frame holds space for the future 3D scene so the rest of
+                NutriCraft remains cohesive, grounded, and ready to connect.
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-              <Link
-                href="/recipes"
-                className={buttonStyles({ variant: "primary", size: "sm" })}
-              >
-                Explore Recipes Meanwhile
-              </Link>
-              <Link
-                href="/dashboard"
-                className={buttonStyles({ variant: "outline", size: "sm" })}
-              >
-                Return to Dashboard
-              </Link>
-            </div>
+
+            <Link
+              href="/recipes"
+              className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-[#1c1915] shadow-md transition-all hover:bg-[#fbf7f0] active:scale-[0.98]"
+            >
+              Browse Sample Recipes
+            </Link>
           </div>
         </div>
-      </Card>
+      </section>
 
-      <section aria-labelledby="planned-capabilities-heading" className="space-y-4">
-        <h2
-          id="planned-capabilities-heading"
-          className="text-lg font-semibold tracking-tight text-foreground"
-        >
-          Planned Workspace Capabilities
-        </h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          {PLANNED_FEATURES.map((feature) => (
-            <Card key={feature.title}>
+      {/* Planned Experience Pillars */}
+      <section aria-labelledby="planned-capabilities-heading" className="space-y-5">
+        <div>
+          <p className="text-xs font-semibold tracking-[0.14em] text-secondary uppercase">
+            Roadmap Preview
+          </p>
+          <h2
+            id="planned-capabilities-heading"
+            className="mt-1 font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl"
+          >
+            What we are shaping for this space
+          </h2>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-3">
+          {PLANNED_CAPABILITIES.map((feature, index) => (
+            <Card
+              key={feature.step}
+              className={`nc-animate-in nc-stagger-${index + 1} hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]`}
+            >
               <CardHeader>
-                <CardTitle>{feature.title}</CardTitle>
+                <span className="font-display text-2xl font-medium text-primary tabular-nums">
+                  {feature.step}
+                </span>
+                <CardTitle className="mt-1 text-xl">{feature.title}</CardTitle>
                 <CardDescription>{feature.description}</CardDescription>
               </CardHeader>
               <CardContent className="pt-0">

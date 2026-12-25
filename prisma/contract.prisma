@@ -1,0 +1,123 @@
+// use prisma-8
+
+capabilities {
+  +postgres16
+  +postgresDriver
+}
+
+enum RecipeCategory {
+  @@type("pg/text@1")
+  breakfast = "breakfast"
+  lunch     = "lunch"
+  dinner    = "dinner"
+  snack     = "snack"
+  dessert   = "dessert"
+  beverage  = "beverage"
+}
+
+enum RecipeDifficulty {
+  @@type("pg/text@1")
+  easy        = "easy"
+  moderate    = "moderate"
+  challenging = "challenging"
+}
+
+enum MeasurementUnit {
+  @@type("pg/text@1")
+  g     = "g"
+  kg    = "kg"
+  ml    = "ml"
+  l     = "l"
+  cup   = "cup"
+  tbsp  = "tbsp"
+  tsp   = "tsp"
+  piece = "piece"
+  oz    = "oz"
+}
+
+model Recipe {
+  id          Uuid               @id @onCreate(uuid(7))
+  title       Varchar(140)
+  slug        Varchar(120)       @unique
+  description String?
+  servings    Int
+  prepMinutes Int                @map("prep_minutes")
+  cookMinutes Int?               @map("cook_minutes")
+  difficulty  RecipeDifficulty
+  category    RecipeCategory
+  imagePath   Varchar(300)?      @map("image_path")
+  createdAt   temporal.CreatedAt @map("created_at")
+  updatedAt   temporal.UpdatedAt @map("updated_at")
+
+  ingredients RecipeIngredient[]
+  steps       RecipeStep[]
+
+  @@index([category])
+  @@index([createdAt])
+  @@map("recipes")
+}
+
+model Ingredient {
+  id             Uuid            @id @onCreate(uuid(7))
+  name           Varchar(120)
+  normalizedName Varchar(120)    @unique @map("normalized_name")
+  defaultUnit    MeasurementUnit @map("default_unit")
+
+  // Optional nutrition values per declared reference quantity (typically 100 g or 100 ml).
+  // Unknown values MUST remain NULL rather than defaulting to 0.
+  nutritionReferenceAmount Decimal(precision: 10, scale: 3, as: string)? @map("nutrition_reference_amount")
+  nutritionReferenceUnit   MeasurementUnit?                              @map("nutrition_reference_unit")
+  calories                 Decimal(precision: 10, scale: 2, as: string)?
+  proteinGrams             Decimal(precision: 10, scale: 3, as: string)? @map("protein_grams")
+  carbsGrams               Decimal(precision: 10, scale: 3, as: string)? @map("carbs_grams")
+  fatGrams                 Decimal(precision: 10, scale: 3, as: string)? @map("fat_grams")
+  fiberGrams               Decimal(precision: 10, scale: 3, as: string)? @map("fiber_grams")
+  sugarGrams               Decimal(precision: 10, scale: 3, as: string)? @map("sugar_grams")
+  sodiumMilligrams         Decimal(precision: 10, scale: 2, as: string)? @map("sodium_milligrams")
+
+  // Provenance and verification metadata for nutrition values.
+  nutritionSource     Varchar(120)? @map("nutrition_source")
+  nutritionSourceRef  Varchar(160)? @map("nutrition_source_ref")
+  nutritionVerified   Boolean       @default(false) @map("nutrition_verified")
+  nutritionVerifiedAt DateTime?     @map("nutrition_verified_at")
+
+  createdAt temporal.CreatedAt @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  recipeLinks RecipeIngredient[]
+
+  @@index([name])
+  @@map("ingredients")
+}
+
+model RecipeIngredient {
+  id              Uuid            @id @onCreate(uuid(7))
+  recipeId        Uuid            @map("recipe_id")
+  ingredientId    Uuid            @map("ingredient_id")
+  quantity        Decimal(precision: 10, scale: 3, as: string)
+  unit            MeasurementUnit
+  displayOrder    Int             @map("display_order")
+  preparationNote Varchar(200)?   @map("preparation_note")
+
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@unique([recipeId, displayOrder])
+  @@index([recipeId])
+  @@index([ingredientId])
+  @@map("recipe_ingredients")
+}
+
+model RecipeStep {
+  id              Uuid   @id @onCreate(uuid(7))
+  recipeId        Uuid   @map("recipe_id")
+  stepNumber      Int    @map("step_number")
+  instructions    String
+  durationMinutes Int?   @map("duration_minutes")
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, stepNumber])
+  @@index([recipeId])
+  @@map("recipe_steps")
+}
