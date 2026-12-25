@@ -8,11 +8,6 @@ import {
   slugSchema,
 } from "@/lib/validation/common";
 
-/**
- * Validation schemas prepared for future Recipe & Ingredient API milestones.
- * Kept strict and explicit so unknown nutritional fields stay null instead of 0.
- */
-
 export const nutritionProfileInputSchema = z.object({
   referenceAmount: positiveDecimalSchema.nullable().optional(),
   referenceUnit: measurementUnitSchema.nullable().optional(),
@@ -30,12 +25,26 @@ export const nutritionProfileInputSchema = z.object({
 
 export const createIngredientInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
+  category: z.string().trim().min(1).max(60).default("pantry"),
   defaultUnit: measurementUnitSchema,
+  active: z.boolean().optional(),
+  iconKey: z.string().trim().max(60).nullable().optional(),
+  colorHex: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a 6-digit hex code.")
+    .optional(),
+  pricePerUnitCents: z.number().int().min(0).max(100_000).optional(),
+  gramsPerPiece: positiveDecimalSchema.nullable().optional(),
+  gramsPerCup: positiveDecimalSchema.nullable().optional(),
+  densityGPerMl: positiveDecimalSchema.nullable().optional(),
   nutrition: nutritionProfileInputSchema.optional(),
 });
 
+export const updateIngredientInputSchema = createIngredientInputSchema.partial();
+
 export const recipeIngredientInputSchema = z.object({
-  ingredientId: z.string().trim().min(1),
+  ingredientId: z.string().uuid("Select a valid ingredient."),
   quantity: positiveDecimalSchema,
   unit: measurementUnitSchema,
   displayOrder: z.number().int().min(0),
@@ -49,14 +58,15 @@ export const recipeStepInputSchema = z.object({
 });
 
 export const createRecipeInputSchema = z.object({
-  title: z.string().trim().min(2).max(140),
-  slug: slugSchema,
+  title: z.string().trim().min(2, "Recipe title must be at least 2 characters.").max(140),
+  slug: slugSchema.optional(),
   description: z.string().trim().max(1000).nullable().optional(),
-  servings: z.number().int().min(1).max(100),
+  servings: z.number().int().min(1).max(50),
   prepMinutes: z.number().int().min(0).max(1440),
   cookMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   difficulty: recipeDifficultySchema,
   category: recipeCategorySchema,
+  isPublic: z.boolean().optional(),
   imagePath: z
     .string()
     .trim()
@@ -70,10 +80,13 @@ export const createRecipeInputSchema = z.object({
     )
     .nullable()
     .optional(),
-  ingredients: z.array(recipeIngredientInputSchema).min(1),
+  ingredients: z.array(recipeIngredientInputSchema).min(1, "Add at least one ingredient."),
   steps: z.array(recipeStepInputSchema).optional(),
 });
 
+export const updateRecipeInputSchema = createRecipeInputSchema.partial();
+
 export type CreateIngredientInput = z.infer<typeof createIngredientInputSchema>;
 export type CreateRecipeInput = z.infer<typeof createRecipeInputSchema>;
+export type UpdateRecipeInput = z.infer<typeof updateRecipeInputSchema>;
 export type NutritionProfileInput = z.infer<typeof nutritionProfileInputSchema>;

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/cn";
-import { isNavItemActive, NAV_ITEMS } from "@/lib/navigation";
+import { isNavItemActive, NAV_ITEMS, ROLE_NAV_ITEMS } from "@/lib/navigation";
 
 export function BrandMark() {
   return (
@@ -37,27 +39,49 @@ export function BrandMark() {
           NutriCraft
         </span>
         <span className="hidden text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase sm:block">
-          Culinary Studio
+          Virtual Kitchen
         </span>
       </span>
     </Link>
   );
 }
 
+const ROLE_LABELS = {
+  CUSTOMER: "Customer",
+  COOK: "Cook",
+  DELIVERY_PARTNER: "Delivery",
+  ADMIN: "Admin",
+} as const;
+
 export function AppHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const roleNav = user ? ROLE_NAV_ITEMS[user.role] : undefined;
+  const baseItems = NAV_ITEMS.filter(
+    (item) => item.href !== "/orders" || user?.role === "CUSTOMER" || user?.role === "ADMIN"
+  );
+  const visibleItems = roleNav ? [...baseItems, roleNav] : baseItems;
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileMenuOpen(false);
+    router.push("/");
+    router.refresh();
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <BrandMark />
 
         <nav
           aria-label="Primary"
           className="hidden items-center gap-1 rounded-full border border-border bg-surface/90 p-1 shadow-[var(--shadow-soft)] lg:flex"
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const active = isNavItemActive(pathname, item.href);
             return (
               <Link
@@ -77,33 +101,46 @@ export function AppHeader() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <ThemeToggle />
 
-          <Link
-            href="/recipes/create"
-            className={buttonStyles({
-              variant: "dark",
-              size: "sm",
-              className: "hidden sm:inline-flex lg:hidden xl:inline-flex",
-            })}
-          >
-            <svg
-              aria-hidden="true"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 5v14" />
-              <path d="M5 12h14" />
-            </svg>
-            New Recipe
-          </Link>
+          {user ? (
+            <div className="hidden items-center gap-2 sm:flex">
+              <div className="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1.5 shadow-[var(--shadow-soft)]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary-soft text-xs font-semibold text-secondary">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="max-w-[100px] truncate text-xs font-medium text-foreground">
+                  {user.name.split(" ")[0]}
+                </span>
+                <Badge variant="outline" className="hidden px-2 py-0 text-[10px] xl:inline-flex">
+                  {ROLE_LABELS[user.role]}
+                </Badge>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className={buttonStyles({ variant: "outline", size: "sm" })}
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <div className="hidden items-center gap-2 sm:flex">
+              <Link
+                href="/login"
+                className={buttonStyles({ variant: "outline", size: "sm" })}
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/register"
+                className={buttonStyles({ variant: "dark", size: "sm" })}
+              >
+                Get Started
+              </Link>
+            </div>
+          )}
 
           <button
             type="button"
@@ -156,7 +193,7 @@ export function AppHeader() {
           className="nc-fade-in border-t border-border bg-surface px-4 py-4 shadow-[var(--shadow-card)] lg:hidden"
         >
           <ul className="mx-auto max-w-2xl space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleItems.map((item) => {
               const active = isNavItemActive(pathname, item.href);
               return (
                 <li key={item.href}>
@@ -185,6 +222,52 @@ export function AppHeader() {
                 </li>
               );
             })}
+            <li className="border-t border-border pt-3 mt-2">
+              {user ? (
+                <div className="flex items-center justify-between gap-3 px-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {user.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {ROLE_LABELS[user.role]} · {user.email}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className={buttonStyles({ variant: "outline", size: "sm" })}
+                  >
+                    Sign out
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={buttonStyles({
+                      variant: "outline",
+                      size: "sm",
+                      className: "flex-1",
+                    })}
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={buttonStyles({
+                      variant: "primary",
+                      size: "sm",
+                      className: "flex-1",
+                    })}
+                  >
+                    Get Started
+                  </Link>
+                </div>
+              )}
+            </li>
           </ul>
         </nav>
       ) : null}

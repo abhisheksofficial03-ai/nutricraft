@@ -5,6 +5,14 @@ capabilities {
   +postgresDriver
 }
 
+enum UserRole {
+  @@type("pg/text@1")
+  CUSTOMER         = "CUSTOMER"
+  COOK             = "COOK"
+  DELIVERY_PARTNER = "DELIVERY_PARTNER"
+  ADMIN            = "ADMIN"
+}
+
 enum RecipeCategory {
   @@type("pg/text@1")
   breakfast = "breakfast"
@@ -35,6 +43,83 @@ enum MeasurementUnit {
   oz    = "oz"
 }
 
+enum OrderStatus {
+  @@type("pg/text@1")
+  PLACED               = "PLACED"
+  ACCEPTED             = "ACCEPTED"
+  COOKING              = "COOKING"
+  COOKING_COMPLETED    = "COOKING_COMPLETED"
+  READY_FOR_PICKUP     = "READY_FOR_PICKUP"
+  ASSIGNED_TO_DELIVERY = "ASSIGNED_TO_DELIVERY"
+  PICKED_UP            = "PICKED_UP"
+  OUT_FOR_DELIVERY     = "OUT_FOR_DELIVERY"
+  DELIVERED            = "DELIVERED"
+  COMPLETED            = "COMPLETED"
+  CANCELLED            = "CANCELLED"
+}
+
+enum PaymentMethod {
+  @@type("pg/text@1")
+  ONLINE_PAYMENT   = "ONLINE_PAYMENT"
+  CASH_ON_DELIVERY = "CASH_ON_DELIVERY"
+}
+
+enum PaymentStatus {
+  @@type("pg/text@1")
+  PENDING   = "PENDING"
+  PAID      = "PAID"
+  FAILED    = "FAILED"
+  COLLECTED = "COLLECTED"
+}
+
+enum DeliveryStatus {
+  @@type("pg/text@1")
+  UNASSIGNED       = "UNASSIGNED"
+  ASSIGNED         = "ASSIGNED"
+  PICKED_UP        = "PICKED_UP"
+  OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY"
+  DELIVERED        = "DELIVERED"
+}
+
+model User {
+  id           Uuid               @id @onCreate(uuid(7))
+  name         Varchar(120)
+  email        Varchar(180)       @unique
+  passwordHash Varchar(255)       @map("password_hash")
+  role         UserRole           @default(CUSTOMER)
+  active       Boolean            @default(true)
+  phone        Varchar(40)?
+  address      Varchar(300)?
+  createdAt    temporal.CreatedAt @map("created_at")
+  updatedAt    temporal.UpdatedAt @map("updated_at")
+
+  sessions            Session[]
+  recipes             Recipe[]
+  customerOrders      Order[]              @relation("CustomerOrders")
+  cookOrders          Order[]              @relation("CookOrders")
+  deliveryOrders      Order[]              @relation("DeliveryOrders")
+  orderEvents         OrderEvent[]
+  deliveryAssignments DeliveryAssignment[]
+
+  @@index([role])
+  @@index([active])
+  @@map("users")
+}
+
+model Session {
+  id        Uuid               @id @onCreate(uuid(7))
+  userId    Uuid               @map("user_id")
+  tokenHash Varchar(128)       @unique @map("token_hash")
+  expiresAt DateTime           @map("expires_at")
+  createdAt temporal.CreatedAt @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
 model Recipe {
   id          Uuid               @id @onCreate(uuid(7))
   title       Varchar(140)
@@ -46,13 +131,20 @@ model Recipe {
   difficulty  RecipeDifficulty
   category    RecipeCategory
   imagePath   Varchar(300)?      @map("image_path")
+  ownerId     Uuid?              @map("owner_id")
+  isPublic    Boolean            @default(false) @map("is_public")
+  priceCents  Int                @default(1299) @map("price_cents")
   createdAt   temporal.CreatedAt @map("created_at")
   updatedAt   temporal.UpdatedAt @map("updated_at")
 
+  owner       User?              @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   ingredients RecipeIngredient[]
   steps       RecipeStep[]
+  orders      Order[]
 
   @@index([category])
+  @@index([ownerId])
+  @@index([isPublic])
   @@index([createdAt])
   @@map("recipes")
 }
@@ -61,7 +153,18 @@ model Ingredient {
   id             Uuid            @id @onCreate(uuid(7))
   name           Varchar(120)
   normalizedName Varchar(120)    @unique @map("normalized_name")
+  category       Varchar(60)     @default("pantry")
   defaultUnit    MeasurementUnit @map("default_unit")
+  active         Boolean         @default(true)
+  iconKey        Varchar(60)?    @map("icon_key")
+  colorHex       Varchar(16)     @default("#68b888") @map("color_hex")
+  pricePerUnitCents Int          @default(60) @map("price_per_unit_cents")
+  isDemoData     Boolean         @default(true) @map("is_demo_data")
+
+  // Optional conversion hints for live nutrition calculation across unit dimensions.
+  gramsPerPiece Decimal(precision: 10, scale: 3, as: string)? @map("grams_per_piece")
+  gramsPerCup   Decimal(precision: 10, scale: 3, as: string)? @map("grams_per_cup")
+  densityGPerMl Decimal(precision: 8, scale: 4, as: string)?  @map("density_g_per_ml")
 
   // Optional nutrition values per declared reference quantity (typically 100 g or 100 ml).
   // Unknown values MUST remain NULL rather than defaulting to 0.
@@ -87,6 +190,8 @@ model Ingredient {
   recipeLinks RecipeIngredient[]
 
   @@index([name])
+  @@index([category])
+  @@index([active])
   @@map("ingredients")
 }
 
@@ -120,4 +225,97 @@ model RecipeStep {
   @@unique([recipeId, stepNumber])
   @@index([recipeId])
   @@map("recipe_steps")
+}
+
+model Order {
+  id                 Uuid               @id @onCreate(uuid(7))
+  orderNumber        Varchar(32)        @unique @map("order_number")
+  customerId         Uuid               @map("customer_id")
+  recipeId           Uuid?              @map("recipe_id")
+  cookId             Uuid?              @map("cook_id")
+  deliveryPartnerId  Uuid?              @map("delivery_partner_id")
+  status             OrderStatus        @default(PLACED)
+  servings           Int
+  subtotalCents      Int                @map("subtotal_cents")
+  deliveryFeeCents   Int                @default(299) @map("delivery_fee_cents")
+  totalCents         Int                @map("total_cents")
+  deliveryAddress    Varchar(300)       @map("delivery_address")
+  customerNotes      Varchar(500)?      @map("customer_notes")
+  recipeSnapshotJson Json(storage: jsonb) @map("recipe_snapshot_json")
+  createdAt          temporal.CreatedAt @map("created_at")
+  updatedAt          temporal.UpdatedAt @map("updated_at")
+
+  customer        User                @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  cook            User?               @relation("CookOrders", fields: [cookId], references: [id], onDelete: SetNull)
+  deliveryPartner User?               @relation("DeliveryOrders", fields: [deliveryPartnerId], references: [id], onDelete: SetNull)
+  recipe          Recipe?             @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  events          OrderEvent[]
+  payment         Payment?
+  delivery        DeliveryAssignment?
+
+  @@index([customerId])
+  @@index([cookId])
+  @@index([deliveryPartnerId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderEvent {
+  id        Uuid               @id @onCreate(uuid(7))
+  orderId   Uuid               @map("order_id")
+  status    OrderStatus
+  actorId   Uuid?              @map("actor_id")
+  actorName Varchar(120)       @map("actor_name")
+  actorRole UserRole           @map("actor_role")
+  note      Varchar(300)?
+  createdAt temporal.CreatedAt @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("order_events")
+}
+
+model Payment {
+  id            Uuid               @id @onCreate(uuid(7))
+  orderId       Uuid               @unique @map("order_id")
+  method        PaymentMethod
+  status        PaymentStatus      @default(PENDING)
+  amountCents   Int                @map("amount_cents")
+  currency      Varchar(8)         @default("USD")
+  referenceCode Varchar(64)        @unique @map("reference_code")
+  isSimulated   Boolean            @default(true) @map("is_simulated")
+  paidAt        DateTime?          @map("paid_at")
+  createdAt     temporal.CreatedAt @map("created_at")
+  updatedAt     temporal.UpdatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("payments")
+}
+
+model DeliveryAssignment {
+  id                Uuid               @id @onCreate(uuid(7))
+  orderId           Uuid               @unique @map("order_id")
+  deliveryPartnerId Uuid?              @map("delivery_partner_id")
+  status            DeliveryStatus     @default(UNASSIGNED)
+  pickupNote        Varchar(240)?      @map("pickup_note")
+  dropoffAddress    Varchar(300)       @map("dropoff_address")
+  assignedAt        DateTime?          @map("assigned_at")
+  pickedUpAt        DateTime?          @map("picked_up_at")
+  outForDeliveryAt  DateTime?          @map("out_for_delivery_at")
+  deliveredAt       DateTime?          @map("delivered_at")
+  createdAt         temporal.CreatedAt @map("created_at")
+  updatedAt         temporal.UpdatedAt @map("updated_at")
+
+  order           Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  deliveryPartner User? @relation(fields: [deliveryPartnerId], references: [id], onDelete: SetNull)
+
+  @@index([deliveryPartnerId])
+  @@index([status])
+  @@map("delivery_assignments")
 }

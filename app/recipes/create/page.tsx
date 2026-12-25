@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RecipeBuilder } from "@/components/recipes/recipe-builder";
+import { LiveRecipeBuilder } from "@/components/recipes/live-recipe-builder";
 import { buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
   title: "Create Recipe",
-  description: "Compose a custom recipe draft with ingredients, quantities, units, and a live preview summary.",
+  description:
+    "Create and persist custom recipes to PostgreSQL with deterministic nutrition calculations.",
 };
 
 export default function CreateRecipePage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Recipe Studio"
+        eyebrow="Recipe Builder"
         title="Create a Recipe"
-        description="Build a meal from the pantry up with structured ingredient rows, quick-add suggestions, and a live draft summary. Saving is simulated locally until a backend is connected."
+        description="Build a recipe using live PostgreSQL ingredients with instant deterministic nutrition calculation and persistent storage."
         actions={
           <Link
             href="/recipes"
@@ -26,7 +27,7 @@ export default function CreateRecipePage() {
         }
       />
 
-      <RecipeBuilder />
+      <LiveRecipeBuilder />
     </div>
   );
 }

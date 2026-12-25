@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2827b1d3dd87f7454aa158634ea68106dc4439b31fa9c3b567619d8ce3f7912d'>;
+  StorageHashBase<'a8ee9ecbf6c0604f038664789f43d7dbe4033d93c7746591035047c9ab3f6427'>;
 export type ExecutionHash =
-  ExecutionHashBase<'159d1a8230fce52442a837d95a8aecd35cc27dbf43c530a2b1448c59a6ff0e9a'>;
+  ExecutionHashBase<'e896abf5aeb12ac05cf2a2c956146e8afe22d62bb20dd448266995bc4e55d395'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -293,6 +293,14 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly DeliveryAssignment: {
+        readonly status: {
+          readonly output:
+            'UNASSIGNED' | 'ASSIGNED' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+          readonly input:
+            'UNASSIGNED' | 'ASSIGNED' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+        };
+      };
       readonly Ingredient: {
         readonly defaultUnit: {
           readonly output: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
@@ -301,6 +309,76 @@ type FieldTypeOverrides = {
         readonly nutritionReferenceUnit: {
           readonly output: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
           readonly input: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
+        };
+      };
+      readonly Order: {
+        readonly status: {
+          readonly output:
+            | 'PLACED'
+            | 'ACCEPTED'
+            | 'COOKING'
+            | 'COOKING_COMPLETED'
+            | 'READY_FOR_PICKUP'
+            | 'ASSIGNED_TO_DELIVERY'
+            | 'PICKED_UP'
+            | 'OUT_FOR_DELIVERY'
+            | 'DELIVERED'
+            | 'COMPLETED'
+            | 'CANCELLED';
+          readonly input:
+            | 'PLACED'
+            | 'ACCEPTED'
+            | 'COOKING'
+            | 'COOKING_COMPLETED'
+            | 'READY_FOR_PICKUP'
+            | 'ASSIGNED_TO_DELIVERY'
+            | 'PICKED_UP'
+            | 'OUT_FOR_DELIVERY'
+            | 'DELIVERED'
+            | 'COMPLETED'
+            | 'CANCELLED';
+        };
+      };
+      readonly OrderEvent: {
+        readonly actorRole: {
+          readonly output: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
+          readonly input: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
+        };
+        readonly status: {
+          readonly output:
+            | 'PLACED'
+            | 'ACCEPTED'
+            | 'COOKING'
+            | 'COOKING_COMPLETED'
+            | 'READY_FOR_PICKUP'
+            | 'ASSIGNED_TO_DELIVERY'
+            | 'PICKED_UP'
+            | 'OUT_FOR_DELIVERY'
+            | 'DELIVERED'
+            | 'COMPLETED'
+            | 'CANCELLED';
+          readonly input:
+            | 'PLACED'
+            | 'ACCEPTED'
+            | 'COOKING'
+            | 'COOKING_COMPLETED'
+            | 'READY_FOR_PICKUP'
+            | 'ASSIGNED_TO_DELIVERY'
+            | 'PICKED_UP'
+            | 'OUT_FOR_DELIVERY'
+            | 'DELIVERED'
+            | 'COMPLETED'
+            | 'CANCELLED';
+        };
+      };
+      readonly Payment: {
+        readonly method: {
+          readonly output: 'ONLINE_PAYMENT' | 'CASH_ON_DELIVERY';
+          readonly input: 'ONLINE_PAYMENT' | 'CASH_ON_DELIVERY';
+        };
+        readonly status: {
+          readonly output: 'PENDING' | 'PAID' | 'FAILED' | 'COLLECTED';
+          readonly input: 'PENDING' | 'PAID' | 'FAILED' | 'COLLECTED';
         };
       };
       readonly Recipe: {
@@ -317,6 +395,12 @@ type FieldTypeOverrides = {
         readonly unit: {
           readonly output: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
           readonly input: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
+        };
+      };
+      readonly User: {
+        readonly role: {
+          readonly output: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
+          readonly input: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
         };
       };
     };
@@ -340,6 +424,12 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly delivery_assignments: {
+      readonly status: {
+        readonly output: 'UNASSIGNED' | 'ASSIGNED' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+        readonly input: 'UNASSIGNED' | 'ASSIGNED' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+      };
+    };
     readonly ingredients: {
       readonly default_unit: {
         readonly output: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
@@ -348,6 +438,76 @@ type ColumnTypeOverrides = {
       readonly nutrition_reference_unit: {
         readonly output: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
         readonly input: 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'piece' | 'oz';
+      };
+    };
+    readonly order_events: {
+      readonly actor_role: {
+        readonly output: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
+        readonly input: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
+      };
+      readonly status: {
+        readonly output:
+          | 'PLACED'
+          | 'ACCEPTED'
+          | 'COOKING'
+          | 'COOKING_COMPLETED'
+          | 'READY_FOR_PICKUP'
+          | 'ASSIGNED_TO_DELIVERY'
+          | 'PICKED_UP'
+          | 'OUT_FOR_DELIVERY'
+          | 'DELIVERED'
+          | 'COMPLETED'
+          | 'CANCELLED';
+        readonly input:
+          | 'PLACED'
+          | 'ACCEPTED'
+          | 'COOKING'
+          | 'COOKING_COMPLETED'
+          | 'READY_FOR_PICKUP'
+          | 'ASSIGNED_TO_DELIVERY'
+          | 'PICKED_UP'
+          | 'OUT_FOR_DELIVERY'
+          | 'DELIVERED'
+          | 'COMPLETED'
+          | 'CANCELLED';
+      };
+    };
+    readonly orders: {
+      readonly status: {
+        readonly output:
+          | 'PLACED'
+          | 'ACCEPTED'
+          | 'COOKING'
+          | 'COOKING_COMPLETED'
+          | 'READY_FOR_PICKUP'
+          | 'ASSIGNED_TO_DELIVERY'
+          | 'PICKED_UP'
+          | 'OUT_FOR_DELIVERY'
+          | 'DELIVERED'
+          | 'COMPLETED'
+          | 'CANCELLED';
+        readonly input:
+          | 'PLACED'
+          | 'ACCEPTED'
+          | 'COOKING'
+          | 'COOKING_COMPLETED'
+          | 'READY_FOR_PICKUP'
+          | 'ASSIGNED_TO_DELIVERY'
+          | 'PICKED_UP'
+          | 'OUT_FOR_DELIVERY'
+          | 'DELIVERED'
+          | 'COMPLETED'
+          | 'CANCELLED';
+      };
+    };
+    readonly payments: {
+      readonly method: {
+        readonly output: 'ONLINE_PAYMENT' | 'CASH_ON_DELIVERY';
+        readonly input: 'ONLINE_PAYMENT' | 'CASH_ON_DELIVERY';
+      };
+      readonly status: {
+        readonly output: 'PENDING' | 'PAID' | 'FAILED' | 'COLLECTED';
+        readonly input: 'PENDING' | 'PAID' | 'FAILED' | 'COLLECTED';
       };
     };
     readonly recipe_ingredients: {
@@ -364,6 +524,12 @@ type ColumnTypeOverrides = {
       readonly difficulty: {
         readonly output: 'easy' | 'moderate' | 'challenging';
         readonly input: 'easy' | 'moderate' | 'challenging';
+      };
+    };
+    readonly users: {
+      readonly role: {
+        readonly output: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
+        readonly input: 'CUSTOMER' | 'COOK' | 'DELIVERY_PARTNER' | 'ADMIN';
       };
     };
   };
@@ -384,14 +550,39 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_DeliveryAssignment = {
+    assignedAt: FieldOutputTypes['public']['DeliveryAssignment']['assignedAt'];
+    createdAt: FieldOutputTypes['public']['DeliveryAssignment']['createdAt'];
+    deliveredAt: FieldOutputTypes['public']['DeliveryAssignment']['deliveredAt'];
+    deliveryPartnerId: FieldOutputTypes['public']['DeliveryAssignment']['deliveryPartnerId'];
+    dropoffAddress: FieldOutputTypes['public']['DeliveryAssignment']['dropoffAddress'];
+    id: FieldOutputTypes['public']['DeliveryAssignment']['id'];
+    orderId: FieldOutputTypes['public']['DeliveryAssignment']['orderId'];
+    outForDeliveryAt: FieldOutputTypes['public']['DeliveryAssignment']['outForDeliveryAt'];
+    pickedUpAt: FieldOutputTypes['public']['DeliveryAssignment']['pickedUpAt'];
+    pickupNote: FieldOutputTypes['public']['DeliveryAssignment']['pickupNote'];
+    status: FieldOutputTypes['public']['DeliveryAssignment']['status'];
+    updatedAt: FieldOutputTypes['public']['DeliveryAssignment']['updatedAt'];
+    deliveryPartner: public_User | null;
+    order: public_Order;
+    readonly [RelationKeys]?: 'deliveryPartner' | 'order';
+  };
   export type public_Ingredient = {
+    active: FieldOutputTypes['public']['Ingredient']['active'];
     calories: FieldOutputTypes['public']['Ingredient']['calories'];
     carbsGrams: FieldOutputTypes['public']['Ingredient']['carbsGrams'];
+    category: FieldOutputTypes['public']['Ingredient']['category'];
+    colorHex: FieldOutputTypes['public']['Ingredient']['colorHex'];
     createdAt: FieldOutputTypes['public']['Ingredient']['createdAt'];
     defaultUnit: FieldOutputTypes['public']['Ingredient']['defaultUnit'];
+    densityGPerMl: FieldOutputTypes['public']['Ingredient']['densityGPerMl'];
     fatGrams: FieldOutputTypes['public']['Ingredient']['fatGrams'];
     fiberGrams: FieldOutputTypes['public']['Ingredient']['fiberGrams'];
+    gramsPerCup: FieldOutputTypes['public']['Ingredient']['gramsPerCup'];
+    gramsPerPiece: FieldOutputTypes['public']['Ingredient']['gramsPerPiece'];
+    iconKey: FieldOutputTypes['public']['Ingredient']['iconKey'];
     id: FieldOutputTypes['public']['Ingredient']['id'];
+    isDemoData: FieldOutputTypes['public']['Ingredient']['isDemoData'];
     name: FieldOutputTypes['public']['Ingredient']['name'];
     normalizedName: FieldOutputTypes['public']['Ingredient']['normalizedName'];
     nutritionReferenceAmount: FieldOutputTypes['public']['Ingredient']['nutritionReferenceAmount'];
@@ -400,12 +591,68 @@ export namespace Models {
     nutritionSourceRef: FieldOutputTypes['public']['Ingredient']['nutritionSourceRef'];
     nutritionVerified: FieldOutputTypes['public']['Ingredient']['nutritionVerified'];
     nutritionVerifiedAt: FieldOutputTypes['public']['Ingredient']['nutritionVerifiedAt'];
+    pricePerUnitCents: FieldOutputTypes['public']['Ingredient']['pricePerUnitCents'];
     proteinGrams: FieldOutputTypes['public']['Ingredient']['proteinGrams'];
     sodiumMilligrams: FieldOutputTypes['public']['Ingredient']['sodiumMilligrams'];
     sugarGrams: FieldOutputTypes['public']['Ingredient']['sugarGrams'];
     updatedAt: FieldOutputTypes['public']['Ingredient']['updatedAt'];
     recipeLinks: public_RecipeIngredient[];
     readonly [RelationKeys]?: 'recipeLinks';
+  };
+  export type public_Order = {
+    cookId: FieldOutputTypes['public']['Order']['cookId'];
+    createdAt: FieldOutputTypes['public']['Order']['createdAt'];
+    customerId: FieldOutputTypes['public']['Order']['customerId'];
+    customerNotes: FieldOutputTypes['public']['Order']['customerNotes'];
+    deliveryAddress: FieldOutputTypes['public']['Order']['deliveryAddress'];
+    deliveryFeeCents: FieldOutputTypes['public']['Order']['deliveryFeeCents'];
+    deliveryPartnerId: FieldOutputTypes['public']['Order']['deliveryPartnerId'];
+    id: FieldOutputTypes['public']['Order']['id'];
+    orderNumber: FieldOutputTypes['public']['Order']['orderNumber'];
+    recipeId: FieldOutputTypes['public']['Order']['recipeId'];
+    recipeSnapshotJson: FieldOutputTypes['public']['Order']['recipeSnapshotJson'];
+    servings: FieldOutputTypes['public']['Order']['servings'];
+    status: FieldOutputTypes['public']['Order']['status'];
+    subtotalCents: FieldOutputTypes['public']['Order']['subtotalCents'];
+    totalCents: FieldOutputTypes['public']['Order']['totalCents'];
+    updatedAt: FieldOutputTypes['public']['Order']['updatedAt'];
+    cook: public_User | null;
+    customer: public_User;
+    delivery: public_DeliveryAssignment | null;
+    deliveryPartner: public_User | null;
+    events: public_OrderEvent[];
+    payment: public_Payment | null;
+    recipe: public_Recipe | null;
+    readonly [RelationKeys]?:
+      'cook' | 'customer' | 'delivery' | 'deliveryPartner' | 'events' | 'payment' | 'recipe';
+  };
+  export type public_OrderEvent = {
+    actorId: FieldOutputTypes['public']['OrderEvent']['actorId'];
+    actorName: FieldOutputTypes['public']['OrderEvent']['actorName'];
+    actorRole: FieldOutputTypes['public']['OrderEvent']['actorRole'];
+    createdAt: FieldOutputTypes['public']['OrderEvent']['createdAt'];
+    id: FieldOutputTypes['public']['OrderEvent']['id'];
+    note: FieldOutputTypes['public']['OrderEvent']['note'];
+    orderId: FieldOutputTypes['public']['OrderEvent']['orderId'];
+    status: FieldOutputTypes['public']['OrderEvent']['status'];
+    actor: public_User | null;
+    order: public_Order;
+    readonly [RelationKeys]?: 'actor' | 'order';
+  };
+  export type public_Payment = {
+    amountCents: FieldOutputTypes['public']['Payment']['amountCents'];
+    createdAt: FieldOutputTypes['public']['Payment']['createdAt'];
+    currency: FieldOutputTypes['public']['Payment']['currency'];
+    id: FieldOutputTypes['public']['Payment']['id'];
+    isSimulated: FieldOutputTypes['public']['Payment']['isSimulated'];
+    method: FieldOutputTypes['public']['Payment']['method'];
+    orderId: FieldOutputTypes['public']['Payment']['orderId'];
+    paidAt: FieldOutputTypes['public']['Payment']['paidAt'];
+    referenceCode: FieldOutputTypes['public']['Payment']['referenceCode'];
+    status: FieldOutputTypes['public']['Payment']['status'];
+    updatedAt: FieldOutputTypes['public']['Payment']['updatedAt'];
+    order: public_Order;
+    readonly [RelationKeys]?: 'order';
   };
   export type public_Recipe = {
     category: FieldOutputTypes['public']['Recipe']['category'];
@@ -415,14 +662,19 @@ export namespace Models {
     difficulty: FieldOutputTypes['public']['Recipe']['difficulty'];
     id: FieldOutputTypes['public']['Recipe']['id'];
     imagePath: FieldOutputTypes['public']['Recipe']['imagePath'];
+    isPublic: FieldOutputTypes['public']['Recipe']['isPublic'];
+    ownerId: FieldOutputTypes['public']['Recipe']['ownerId'];
     prepMinutes: FieldOutputTypes['public']['Recipe']['prepMinutes'];
+    priceCents: FieldOutputTypes['public']['Recipe']['priceCents'];
     servings: FieldOutputTypes['public']['Recipe']['servings'];
     slug: FieldOutputTypes['public']['Recipe']['slug'];
     title: FieldOutputTypes['public']['Recipe']['title'];
     updatedAt: FieldOutputTypes['public']['Recipe']['updatedAt'];
     ingredients: public_RecipeIngredient[];
+    orders: public_Order[];
+    owner: public_User | null;
     steps: public_RecipeStep[];
-    readonly [RelationKeys]?: 'ingredients' | 'steps';
+    readonly [RelationKeys]?: 'ingredients' | 'orders' | 'owner' | 'steps';
   };
   export type public_RecipeIngredient = {
     displayOrder: FieldOutputTypes['public']['RecipeIngredient']['displayOrder'];
@@ -445,14 +697,56 @@ export namespace Models {
     recipe: public_Recipe;
     readonly [RelationKeys]?: 'recipe';
   };
+  export type public_Session = {
+    createdAt: FieldOutputTypes['public']['Session']['createdAt'];
+    expiresAt: FieldOutputTypes['public']['Session']['expiresAt'];
+    id: FieldOutputTypes['public']['Session']['id'];
+    tokenHash: FieldOutputTypes['public']['Session']['tokenHash'];
+    userId: FieldOutputTypes['public']['Session']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
+  export type public_User = {
+    active: FieldOutputTypes['public']['User']['active'];
+    address: FieldOutputTypes['public']['User']['address'];
+    createdAt: FieldOutputTypes['public']['User']['createdAt'];
+    email: FieldOutputTypes['public']['User']['email'];
+    id: FieldOutputTypes['public']['User']['id'];
+    name: FieldOutputTypes['public']['User']['name'];
+    passwordHash: FieldOutputTypes['public']['User']['passwordHash'];
+    phone: FieldOutputTypes['public']['User']['phone'];
+    role: FieldOutputTypes['public']['User']['role'];
+    updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
+    cookOrders: public_Order[];
+    customerOrders: public_Order[];
+    deliveryAssignments: public_DeliveryAssignment[];
+    deliveryOrders: public_Order[];
+    orderEvents: public_OrderEvent[];
+    recipes: public_Recipe[];
+    sessions: public_Session[];
+    readonly [RelationKeys]?:
+      | 'cookOrders'
+      | 'customerOrders'
+      | 'deliveryAssignments'
+      | 'deliveryOrders'
+      | 'orderEvents'
+      | 'recipes'
+      | 'sessions';
+  };
 }
 
 export declare const models: {
   public: {
+    DeliveryAssignment: Models.public_DeliveryAssignment;
     Ingredient: Models.public_Ingredient;
+    Order: Models.public_Order;
+    OrderEvent: Models.public_OrderEvent;
+    Payment: Models.public_Payment;
     Recipe: Models.public_Recipe;
     RecipeIngredient: Models.public_RecipeIngredient;
     RecipeStep: Models.public_RecipeStep;
+    Session: Models.public_Session;
+    User: Models.public_User;
   };
 };
 
@@ -474,8 +768,148 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly delivery_assignments: {
+              columns: {
+                readonly assigned_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly delivered_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly delivery_partner_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly dropoff_address: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 300 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly order_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly out_for_delivery_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly picked_up_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly pickup_note: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 240 };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'UNASSIGNED'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['order_id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'delivery_assignments_delivery_partner_id_idx_26f511d0';
+                  readonly prefix: 'delivery_assignments_delivery_partner_id_idx';
+                  readonly columns: readonly ['delivery_partner_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'delivery_assignments_status_idx_e98638ab';
+                  readonly prefix: 'delivery_assignments_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'delivery_assignments';
+                    readonly columns: readonly ['delivery_partner_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'delivery_assignments';
+                    readonly columns: readonly ['order_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly ingredients: {
               columns: {
+                readonly active: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
                 readonly calories: {
                   readonly dataType: 'pg/numeric';
                   readonly codecId: 'pg/numeric@1';
@@ -490,6 +924,28 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 10; readonly scale: 3 };
                   readonly many: false;
                 };
+                readonly category: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sql/varchar@1', 'pantry'>;
+                  };
+                  readonly typeParams: { readonly length: 60 };
+                  readonly many: false;
+                };
+                readonly color_hex: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sql/varchar@1', '#68b888'>;
+                  };
+                  readonly typeParams: { readonly length: 16 };
+                  readonly many: false;
+                };
                 readonly created_at: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -501,6 +957,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly density_g_per_ml: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 8; readonly scale: 4 };
                   readonly many: false;
                 };
                 readonly fat_grams: {
@@ -517,10 +980,41 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 10; readonly scale: 3 };
                   readonly many: false;
                 };
+                readonly grams_per_cup: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 3 };
+                  readonly many: false;
+                };
+                readonly grams_per_piece: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 3 };
+                  readonly many: false;
+                };
+                readonly icon_key: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 60 };
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly is_demo_data: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
                   readonly many: false;
                 };
                 readonly name: {
@@ -581,6 +1075,16 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly price_per_unit_cents: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 60>;
+                  };
+                  readonly many: false;
+                };
                 readonly protein_grams: {
                   readonly dataType: 'pg/numeric';
                   readonly codecId: 'pg/numeric@1';
@@ -614,6 +1118,18 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['normalized_name'] }];
               indexes: readonly [
                 {
+                  readonly name: 'ingredients_active_idx_8af4daed';
+                  readonly prefix: 'ingredients_active_idx';
+                  readonly columns: readonly ['active'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ingredients_category_idx_f2600f8e';
+                  readonly prefix: 'ingredients_category_idx';
+                  readonly columns: readonly ['category'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'ingredients_name_idx_ce87e6ba';
                   readonly prefix: 'ingredients_name_idx';
                   readonly columns: readonly ['name'];
@@ -621,6 +1137,426 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [];
+            };
+            readonly order_events: {
+              columns: {
+                readonly actor_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly actor_name: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 120 };
+                  readonly many: false;
+                };
+                readonly actor_role: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly note: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 300 };
+                  readonly many: false;
+                };
+                readonly order_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'order_events_actor_id_idx_69a2164d';
+                  readonly prefix: 'order_events_actor_id_idx';
+                  readonly columns: readonly ['actor_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'order_events_created_at_idx_225d8c0f';
+                  readonly prefix: 'order_events_created_at_idx';
+                  readonly columns: readonly ['created_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'order_events_order_id_idx_39ad19ad';
+                  readonly prefix: 'order_events_order_id_idx';
+                  readonly columns: readonly ['order_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'order_events';
+                    readonly columns: readonly ['actor_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'order_events';
+                    readonly columns: readonly ['order_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly orders: {
+              columns: {
+                readonly cook_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly customer_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly customer_notes: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 500 };
+                  readonly many: false;
+                };
+                readonly delivery_address: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 300 };
+                  readonly many: false;
+                };
+                readonly delivery_fee_cents: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 299>;
+                  };
+                  readonly many: false;
+                };
+                readonly delivery_partner_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly order_number: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 32 };
+                  readonly many: false;
+                };
+                readonly recipe_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly recipe_snapshot_json: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly servings: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PLACED'>;
+                  };
+                  readonly many: false;
+                };
+                readonly subtotal_cents: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly total_cents: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['order_number'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'orders_cook_id_idx_21278fc4';
+                  readonly prefix: 'orders_cook_id_idx';
+                  readonly columns: readonly ['cook_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'orders_created_at_idx_225d8c0f';
+                  readonly prefix: 'orders_created_at_idx';
+                  readonly columns: readonly ['created_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'orders_customer_id_idx_e16dfa6b';
+                  readonly prefix: 'orders_customer_id_idx';
+                  readonly columns: readonly ['customer_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'orders_delivery_partner_id_idx_26f511d0';
+                  readonly prefix: 'orders_delivery_partner_id_idx';
+                  readonly columns: readonly ['delivery_partner_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'orders_recipe_id_idx_bc78e692';
+                  readonly prefix: 'orders_recipe_id_idx';
+                  readonly columns: readonly ['recipe_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'orders_status_idx_e98638ab';
+                  readonly prefix: 'orders_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['cook_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['customer_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['delivery_partner_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['recipe_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'recipes';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly payments: {
+              columns: {
+                readonly amount_cents: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly currency: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sql/varchar@1', 'USD'>;
+                  };
+                  readonly typeParams: { readonly length: 8 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly is_simulated: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly method: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly order_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly paid_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly reference_code: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 64 };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['order_id'] },
+                { readonly columns: readonly ['reference_code'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'payments_status_idx_e98638ab';
+                  readonly prefix: 'payments_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'payments';
+                    readonly columns: readonly ['order_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'orders';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly recipe_ingredients: {
               columns: {
@@ -816,10 +1752,36 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly length: 300 };
                   readonly many: false;
                 };
+                readonly is_public: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly owner_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly prep_minutes: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly price_cents: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1299>;
+                  };
                   readonly many: false;
                 };
                 readonly servings: {
@@ -865,14 +1827,236 @@ type ContractBase = Omit<
                   readonly columns: readonly ['created_at'];
                   readonly unique: false;
                 },
+                {
+                  readonly name: 'recipes_is_public_idx_0670a9a7';
+                  readonly prefix: 'recipes_is_public_idx';
+                  readonly columns: readonly ['is_public'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'recipes_owner_id_idx_ade9f347';
+                  readonly prefix: 'recipes_owner_id_idx';
+                  readonly columns: readonly ['owner_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'recipes';
+                    readonly columns: readonly ['owner_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly sessions: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly expires_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly token_hash: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 128 };
+                  readonly many: false;
+                };
+                readonly user_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['token_hash'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'sessions_expires_at_idx_35365ada';
+                  readonly prefix: 'sessions_expires_at_idx';
+                  readonly columns: readonly ['expires_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sessions_user_id_idx_6c952402';
+                  readonly prefix: 'sessions_user_id_idx';
+                  readonly columns: readonly ['user_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sessions';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly users: {
+              columns: {
+                readonly active: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly address: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 300 };
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 180 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 120 };
+                  readonly many: false;
+                };
+                readonly password_hash: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 255 };
+                  readonly many: false;
+                };
+                readonly phone: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 40 };
+                  readonly many: false;
+                };
+                readonly role: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'CUSTOMER'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['email'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'users_active_idx_8af4daed';
+                  readonly prefix: 'users_active_idx';
+                  readonly columns: readonly ['active'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'users_role_idx_2c1ddf83';
+                  readonly prefix: 'users_role_idx';
+                  readonly columns: readonly ['role'];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [];
             };
           };
           readonly valueSet: {
+            readonly DeliveryStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'UNASSIGNED',
+                'ASSIGNED',
+                'PICKED_UP',
+                'OUT_FOR_DELIVERY',
+                'DELIVERED',
+              ];
+            };
             readonly MeasurementUnit: {
               readonly kind: 'valueSet';
               readonly values: readonly ['g', 'kg', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'piece', 'oz'];
+            };
+            readonly OrderStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'PLACED',
+                'ACCEPTED',
+                'COOKING',
+                'COOKING_COMPLETED',
+                'READY_FOR_PICKUP',
+                'ASSIGNED_TO_DELIVERY',
+                'PICKED_UP',
+                'OUT_FOR_DELIVERY',
+                'DELIVERED',
+                'COMPLETED',
+                'CANCELLED',
+              ];
+            };
+            readonly PaymentMethod: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['ONLINE_PAYMENT', 'CASH_ON_DELIVERY'];
+            };
+            readonly PaymentStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PENDING', 'PAID', 'FAILED', 'COLLECTED'];
             };
             readonly RecipeCategory: {
               readonly kind: 'valueSet';
@@ -889,6 +2073,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['easy', 'moderate', 'challenging'];
             };
+            readonly UserRole: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['CUSTOMER', 'COOK', 'DELIVERY_PARTNER', 'ADMIN'];
+            };
           };
         };
       };
@@ -900,10 +2088,20 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly delivery_assignments: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DeliveryAssignment';
+    };
     readonly ingredients: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Ingredient';
     };
+    readonly order_events: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OrderEvent';
+    };
+    readonly orders: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
+    readonly payments: { readonly namespace: 'public' & NamespaceId; readonly model: 'Payment' };
     readonly recipe_ingredients: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'RecipeIngredient';
@@ -913,13 +2111,144 @@ type ContractBase = Omit<
       readonly model: 'RecipeStep';
     };
     readonly recipes: { readonly namespace: 'public' & NamespaceId; readonly model: 'Recipe' };
+    readonly sessions: { readonly namespace: 'public' & NamespaceId; readonly model: 'Session' };
+    readonly users: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly DeliveryAssignment: {
+            readonly fields: {
+              readonly assignedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deliveredAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deliveryPartnerId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly dropoffAddress: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 300 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly orderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly outForDeliveryAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly pickedUpAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly pickupNote: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 240 };
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly deliveryPartner: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['deliveryPartnerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'delivery_assignments';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly assignedAt: { readonly column: 'assigned_at' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly deliveredAt: { readonly column: 'delivered_at' };
+                readonly deliveryPartnerId: { readonly column: 'delivery_partner_id' };
+                readonly dropoffAddress: { readonly column: 'dropoff_address' };
+                readonly id: { readonly column: 'id' };
+                readonly orderId: { readonly column: 'order_id' };
+                readonly outForDeliveryAt: { readonly column: 'out_for_delivery_at' };
+                readonly pickedUpAt: { readonly column: 'picked_up_at' };
+                readonly pickupNote: { readonly column: 'pickup_note' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
           readonly Ingredient: {
             readonly fields: {
+              readonly active: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly calories: {
                 readonly nullable: true;
                 readonly type: {
@@ -936,6 +2265,22 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 10; readonly scale: 3 };
                 };
               };
+              readonly category: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 60 };
+                };
+              };
+              readonly colorHex: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 16 };
+                };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -947,6 +2292,14 @@ type ContractBase = Omit<
               readonly defaultUnit: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly densityGPerMl: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 8; readonly scale: 4 };
+                };
               };
               readonly fatGrams: {
                 readonly nullable: true;
@@ -964,9 +2317,37 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 10; readonly scale: 3 };
                 };
               };
+              readonly gramsPerCup: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 3 };
+                };
+              };
+              readonly gramsPerPiece: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 3 };
+                };
+              };
+              readonly iconKey: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 60 };
+                };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly isDemoData: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly name: {
                 readonly nullable: false;
@@ -1024,6 +2405,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly pricePerUnitCents: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly proteinGrams: {
                 readonly nullable: true;
                 readonly type: {
@@ -1074,13 +2459,21 @@ type ContractBase = Omit<
               readonly table: 'ingredients';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly active: { readonly column: 'active' };
                 readonly calories: { readonly column: 'calories' };
                 readonly carbsGrams: { readonly column: 'carbs_grams' };
+                readonly category: { readonly column: 'category' };
+                readonly colorHex: { readonly column: 'color_hex' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly defaultUnit: { readonly column: 'default_unit' };
+                readonly densityGPerMl: { readonly column: 'density_g_per_ml' };
                 readonly fatGrams: { readonly column: 'fat_grams' };
                 readonly fiberGrams: { readonly column: 'fiber_grams' };
+                readonly gramsPerCup: { readonly column: 'grams_per_cup' };
+                readonly gramsPerPiece: { readonly column: 'grams_per_piece' };
+                readonly iconKey: { readonly column: 'icon_key' };
                 readonly id: { readonly column: 'id' };
+                readonly isDemoData: { readonly column: 'is_demo_data' };
                 readonly name: { readonly column: 'name' };
                 readonly normalizedName: { readonly column: 'normalized_name' };
                 readonly nutritionReferenceAmount: {
@@ -1091,9 +2484,380 @@ type ContractBase = Omit<
                 readonly nutritionSourceRef: { readonly column: 'nutrition_source_ref' };
                 readonly nutritionVerified: { readonly column: 'nutrition_verified' };
                 readonly nutritionVerifiedAt: { readonly column: 'nutrition_verified_at' };
+                readonly pricePerUnitCents: { readonly column: 'price_per_unit_cents' };
                 readonly proteinGrams: { readonly column: 'protein_grams' };
                 readonly sodiumMilligrams: { readonly column: 'sodium_milligrams' };
                 readonly sugarGrams: { readonly column: 'sugar_grams' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly Order: {
+            readonly fields: {
+              readonly cookId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly customerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly customerNotes: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 500 };
+                };
+              };
+              readonly deliveryAddress: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 300 };
+                };
+              };
+              readonly deliveryFeeCents: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly deliveryPartnerId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly orderNumber: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 32 };
+                };
+              };
+              readonly recipeId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly recipeSnapshotJson: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly servings: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly subtotalCents: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly totalCents: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly cook: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['cookId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly customer: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['customerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly delivery: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DeliveryAssignment';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
+              readonly deliveryPartner: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['deliveryPartnerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly events: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrderEvent';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
+              readonly payment: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Payment';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
+              readonly recipe: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Recipe';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['recipeId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'orders';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly cookId: { readonly column: 'cook_id' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly customerId: { readonly column: 'customer_id' };
+                readonly customerNotes: { readonly column: 'customer_notes' };
+                readonly deliveryAddress: { readonly column: 'delivery_address' };
+                readonly deliveryFeeCents: { readonly column: 'delivery_fee_cents' };
+                readonly deliveryPartnerId: { readonly column: 'delivery_partner_id' };
+                readonly id: { readonly column: 'id' };
+                readonly orderNumber: { readonly column: 'order_number' };
+                readonly recipeId: { readonly column: 'recipe_id' };
+                readonly recipeSnapshotJson: { readonly column: 'recipe_snapshot_json' };
+                readonly servings: { readonly column: 'servings' };
+                readonly status: { readonly column: 'status' };
+                readonly subtotalCents: { readonly column: 'subtotal_cents' };
+                readonly totalCents: { readonly column: 'total_cents' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly OrderEvent: {
+            readonly fields: {
+              readonly actorId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly actorName: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 120 };
+                };
+              };
+              readonly actorRole: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 300 };
+                };
+              };
+              readonly orderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'order_events';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actorId: { readonly column: 'actor_id' };
+                readonly actorName: { readonly column: 'actor_name' };
+                readonly actorRole: { readonly column: 'actor_role' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly id: { readonly column: 'id' };
+                readonly note: { readonly column: 'note' };
+                readonly orderId: { readonly column: 'order_id' };
+                readonly status: { readonly column: 'status' };
+              };
+            };
+          };
+          readonly Payment: {
+            readonly fields: {
+              readonly amountCents: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly currency: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 8 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly isSimulated: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly method: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly orderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly paidAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly referenceCode: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 64 };
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'payments';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly amountCents: { readonly column: 'amount_cents' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly currency: { readonly column: 'currency' };
+                readonly id: { readonly column: 'id' };
+                readonly isSimulated: { readonly column: 'is_simulated' };
+                readonly method: { readonly column: 'method' };
+                readonly orderId: { readonly column: 'order_id' };
+                readonly paidAt: { readonly column: 'paid_at' };
+                readonly referenceCode: { readonly column: 'reference_code' };
+                readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updated_at' };
               };
             };
@@ -1136,7 +2900,19 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly length: 300 };
                 };
               };
+              readonly isPublic: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly ownerId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
               readonly prepMinutes: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly priceCents: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
@@ -1181,6 +2957,26 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['recipeId'];
                 };
               };
+              readonly orders: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['recipeId'];
+                };
+              };
+              readonly owner: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['ownerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly steps: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1204,7 +3000,10 @@ type ContractBase = Omit<
                 readonly difficulty: { readonly column: 'difficulty' };
                 readonly id: { readonly column: 'id' };
                 readonly imagePath: { readonly column: 'image_path' };
+                readonly isPublic: { readonly column: 'is_public' };
+                readonly ownerId: { readonly column: 'owner_id' };
                 readonly prepMinutes: { readonly column: 'prep_minutes' };
+                readonly priceCents: { readonly column: 'price_cents' };
                 readonly servings: { readonly column: 'servings' };
                 readonly slug: { readonly column: 'slug' };
                 readonly title: { readonly column: 'title' };
@@ -1340,8 +3139,243 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Session: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly expiresAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly tokenHash: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 128 };
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'sessions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly expiresAt: { readonly column: 'expires_at' };
+                readonly id: { readonly column: 'id' };
+                readonly tokenHash: { readonly column: 'token_hash' };
+                readonly userId: { readonly column: 'user_id' };
+              };
+            };
+          };
+          readonly User: {
+            readonly fields: {
+              readonly active: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly address: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 300 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly email: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 180 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 120 };
+                };
+              };
+              readonly passwordHash: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 255 };
+                };
+              };
+              readonly phone: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 40 };
+                };
+              };
+              readonly role: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly cookOrders: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['cookId'];
+                };
+              };
+              readonly customerOrders: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['customerId'];
+                };
+              };
+              readonly deliveryAssignments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DeliveryAssignment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deliveryPartnerId'];
+                };
+              };
+              readonly deliveryOrders: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deliveryPartnerId'];
+                };
+              };
+              readonly orderEvents: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrderEvent';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
+              readonly recipes: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Recipe';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['ownerId'];
+                };
+              };
+              readonly sessions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Session';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'users';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly active: { readonly column: 'active' };
+                readonly address: { readonly column: 'address' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly email: { readonly column: 'email' };
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+                readonly passwordHash: { readonly column: 'password_hash' };
+                readonly phone: { readonly column: 'phone' };
+                readonly role: { readonly column: 'role' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
         };
         readonly enum: {
+          readonly DeliveryStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'UNASSIGNED'; readonly value: 'UNASSIGNED' },
+              { readonly name: 'ASSIGNED'; readonly value: 'ASSIGNED' },
+              { readonly name: 'PICKED_UP'; readonly value: 'PICKED_UP' },
+              { readonly name: 'OUT_FOR_DELIVERY'; readonly value: 'OUT_FOR_DELIVERY' },
+              { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
+            ];
+          };
           readonly MeasurementUnit: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -1354,6 +3388,38 @@ type ContractBase = Omit<
               { readonly name: 'tsp'; readonly value: 'tsp' },
               { readonly name: 'piece'; readonly value: 'piece' },
               { readonly name: 'oz'; readonly value: 'oz' },
+            ];
+          };
+          readonly OrderStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PLACED'; readonly value: 'PLACED' },
+              { readonly name: 'ACCEPTED'; readonly value: 'ACCEPTED' },
+              { readonly name: 'COOKING'; readonly value: 'COOKING' },
+              { readonly name: 'COOKING_COMPLETED'; readonly value: 'COOKING_COMPLETED' },
+              { readonly name: 'READY_FOR_PICKUP'; readonly value: 'READY_FOR_PICKUP' },
+              { readonly name: 'ASSIGNED_TO_DELIVERY'; readonly value: 'ASSIGNED_TO_DELIVERY' },
+              { readonly name: 'PICKED_UP'; readonly value: 'PICKED_UP' },
+              { readonly name: 'OUT_FOR_DELIVERY'; readonly value: 'OUT_FOR_DELIVERY' },
+              { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
+              { readonly name: 'COMPLETED'; readonly value: 'COMPLETED' },
+              { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+            ];
+          };
+          readonly PaymentMethod: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'ONLINE_PAYMENT'; readonly value: 'ONLINE_PAYMENT' },
+              { readonly name: 'CASH_ON_DELIVERY'; readonly value: 'CASH_ON_DELIVERY' },
+            ];
+          };
+          readonly PaymentStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'PENDING' },
+              { readonly name: 'PAID'; readonly value: 'PAID' },
+              { readonly name: 'FAILED'; readonly value: 'FAILED' },
+              { readonly name: 'COLLECTED'; readonly value: 'COLLECTED' },
             ];
           };
           readonly RecipeCategory: {
@@ -1375,8 +3441,24 @@ type ContractBase = Omit<
               { readonly name: 'challenging'; readonly value: 'challenging' },
             ];
           };
+          readonly UserRole: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'CUSTOMER'; readonly value: 'CUSTOMER' },
+              { readonly name: 'COOK'; readonly value: 'COOK' },
+              { readonly name: 'DELIVERY_PARTNER'; readonly value: 'DELIVERY_PARTNER' },
+              { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
+            ];
+          };
         };
         readonly enumMemberTypes?: {
+          readonly DeliveryStatus: readonly [
+            { readonly name: 'UNASSIGNED'; readonly value: 'UNASSIGNED' },
+            { readonly name: 'ASSIGNED'; readonly value: 'ASSIGNED' },
+            { readonly name: 'PICKED_UP'; readonly value: 'PICKED_UP' },
+            { readonly name: 'OUT_FOR_DELIVERY'; readonly value: 'OUT_FOR_DELIVERY' },
+            { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
+          ];
           readonly MeasurementUnit: readonly [
             { readonly name: 'g'; readonly value: 'g' },
             { readonly name: 'kg'; readonly value: 'kg' },
@@ -1387,6 +3469,29 @@ type ContractBase = Omit<
             { readonly name: 'tsp'; readonly value: 'tsp' },
             { readonly name: 'piece'; readonly value: 'piece' },
             { readonly name: 'oz'; readonly value: 'oz' },
+          ];
+          readonly OrderStatus: readonly [
+            { readonly name: 'PLACED'; readonly value: 'PLACED' },
+            { readonly name: 'ACCEPTED'; readonly value: 'ACCEPTED' },
+            { readonly name: 'COOKING'; readonly value: 'COOKING' },
+            { readonly name: 'COOKING_COMPLETED'; readonly value: 'COOKING_COMPLETED' },
+            { readonly name: 'READY_FOR_PICKUP'; readonly value: 'READY_FOR_PICKUP' },
+            { readonly name: 'ASSIGNED_TO_DELIVERY'; readonly value: 'ASSIGNED_TO_DELIVERY' },
+            { readonly name: 'PICKED_UP'; readonly value: 'PICKED_UP' },
+            { readonly name: 'OUT_FOR_DELIVERY'; readonly value: 'OUT_FOR_DELIVERY' },
+            { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
+            { readonly name: 'COMPLETED'; readonly value: 'COMPLETED' },
+            { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+          ];
+          readonly PaymentMethod: readonly [
+            { readonly name: 'ONLINE_PAYMENT'; readonly value: 'ONLINE_PAYMENT' },
+            { readonly name: 'CASH_ON_DELIVERY'; readonly value: 'CASH_ON_DELIVERY' },
+          ];
+          readonly PaymentStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'PENDING' },
+            { readonly name: 'PAID'; readonly value: 'PAID' },
+            { readonly name: 'FAILED'; readonly value: 'FAILED' },
+            { readonly name: 'COLLECTED'; readonly value: 'COLLECTED' },
           ];
           readonly RecipeCategory: readonly [
             { readonly name: 'breakfast'; readonly value: 'breakfast' },
@@ -1400,6 +3505,12 @@ type ContractBase = Omit<
             { readonly name: 'easy'; readonly value: 'easy' },
             { readonly name: 'moderate'; readonly value: 'moderate' },
             { readonly name: 'challenging'; readonly value: 'challenging' },
+          ];
+          readonly UserRole: readonly [
+            { readonly name: 'CUSTOMER'; readonly value: 'CUSTOMER' },
+            { readonly name: 'COOK'; readonly value: 'COOK' },
+            { readonly name: 'DELIVERY_PARTNER'; readonly value: 'DELIVERY_PARTNER' },
+            { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
           ];
         };
       };
@@ -1442,6 +3553,43 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
+            readonly entry: 'delivery_assignments';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'delivery_assignments';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'delivery_assignments';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
             readonly entry: 'ingredients';
             readonly field: 'created_at';
             readonly namespace: 'public';
@@ -1468,6 +3616,100 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'ingredients';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'order_events';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'order_events';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'orders';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'orders';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'orders';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'payments';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'payments';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'payments';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };
@@ -1521,6 +3763,63 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'recipes';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'sessions';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'sessions';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'users';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'users';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'users';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };
