@@ -36,7 +36,14 @@ import {
   createInitialKitchenState,
   getRecipeProgressSummary,
   kitchenReducer,
+  type KitchenAction,
 } from "@/lib/kitchen/engine";
+import {
+  getKitchenSoundEnabled,
+  playKitchenSound,
+  setKitchenSoundEnabled,
+} from "@/lib/kitchen/sound";
+import { KITCHEN_HANDOFF_KEY } from "@/lib/kitchen/supermarket-catalog";
 import { calculateRecipeNutrition } from "@/lib/nutrition/calculator";
 import { formatCurrency } from "@/lib/orders/state-machine";
 import {
@@ -44,7 +51,7 @@ import {
   getThemeSnapshot,
   subscribeTheme,
 } from "@/lib/theme";
-import type { IngredientDTO, PaymentMethod, RecipeDTO } from "@/types/domain";
+import type { IngredientDTO, MeasurementUnit, PaymentMethod, RecipeDTO } from "@/types/domain";
 
 const KitchenScene = dynamic(
   () => import("@/components/kitchen/kitchen-scene").then((m) => m.KitchenScene),
@@ -73,10 +80,48 @@ export function VirtualKitchenStudio() {
     getServerThemeSnapshot
   );
 
-  const [state, dispatch] = useReducer(
+  const [state, rawDispatch] = useReducer(
     kitchenReducer,
     undefined,
     createInitialKitchenState
+  );
+
+  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setSoundEnabled(getKitchenSoundEnabled());
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      setKitchenSoundEnabled(next);
+      if (next) playKitchenSound("utensil", true);
+      return next;
+    });
+  }, []);
+
+  const dispatch = useCallback(
+    (action: KitchenAction) => {
+      if (action.type === "PERFORM_PREP") {
+        playKitchenSound(action.action === "pour" || action.action === "measure" ? "place" : "cut", soundEnabled);
+      } else if (action.type === "SELECT_TOOL") {
+        playKitchenSound("utensil", soundEnabled);
+      } else if (action.type === "ADD_INGREDIENT" || action.type === "MOVE_ITEM_TO_POSITION" || action.type === "TRANSFER_TO_CONTAINER") {
+        playKitchenSound("place", soundEnabled);
+      } else if (action.type === "TOGGLE_COOKING" || action.type === "STIR_COOK") {
+        playKitchenSound("sizzle", soundEnabled);
+      } else if (action.type === "FINALIZE_PLATE" || action.type === "FINISH_COOKING") {
+        playKitchenSound("complete", soundEnabled);
+      } else if (action.type === "STIR_MIX") {
+        playKitchenSound("utensil", soundEnabled);
+      }
+      rawDispatch(action);
+    },
+    [soundEnabled]
   );
 
   const [catalog, setCatalog] = useState<IngredientDTO[]>([]);
@@ -119,8 +164,38 @@ export function VirtualKitchenStudio() {
           if (recJson?.ok && recJson.data?.recipes) {
             setRecipes(recJson.data.recipes);
             if (recJson.data.recipes.length > 0) {
-              dispatch({ type: "LOAD_RECIPE", recipe: recJson.data.recipes[0]! });
+              rawDispatch({ type: "LOAD_RECIPE", recipe: recJson.data.recipes[0]! });
             }
+          }
+
+          // Import staged pantry ingredients sent from /supermarket if present
+          try {
+            const rawHandoff = window.sessionStorage.getItem(KITCHEN_HANDOFF_KEY);
+            if (rawHandoff) {
+              const parsed = JSON.parse(rawHandoff) as Array<{
+                ingredient: IngredientDTO;
+                quantity: number;
+                unit: MeasurementUnit;
+              }>;
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                parsed.forEach((entry) => {
+                  rawDispatch({
+                    type: "ADD_INGREDIENT",
+                    ingredient: entry.ingredient,
+                    quantity: entry.quantity,
+                    unit: entry.unit,
+                  });
+                });
+                window.sessionStorage.removeItem(KITCHEN_HANDOFF_KEY);
+                showToast({
+                  title: `Imported ${parsed.length} pantry item${parsed.length === 1 ? "" : "s"}`,
+                  description: "Placed at their compatible kitchen stations.",
+                  tone: "success",
+                });
+              }
+            }
+          } catch {
+            // Ignore session storage errors
           }
         }
       )
@@ -143,7 +218,7 @@ export function VirtualKitchenStudio() {
   useEffect(() => {
     if (!state.animation) return;
     const timer = window.setTimeout(() => {
-      dispatch({ type: "CLEAR_ANIMATION" });
+      rawDispatch({ type: "CLEAR_ANIMATION" });
     }, state.animation.durationMs);
     return () => window.clearTimeout(timer);
   }, [state.animation]);
@@ -154,14 +229,14 @@ export function VirtualKitchenStudio() {
       const tag = (event.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (event.key === "Escape") {
-        if (state.heldItemId) dispatch({ type: "PICK_UP_ITEM", uid: null });
-        else dispatch({ type: "SELECT_ITEM", uid: null });
+        if (state.heldItemId) rawDispatch({ type: "PICK_UP_ITEM", uid: null });
+        else rawDispatch({ type: "SELECT_ITEM", uid: null });
       } else if (event.key === "0") {
-        dispatch({ type: "SET_STATION", station: "overview" });
+        rawDispatch({ type: "SET_STATION", station: "overview" });
       } else if (["1", "2", "3", "4", "5"].includes(event.key)) {
         const idx = Number(event.key) - 1;
         const st = KITCHEN_STATION_ORDER[idx];
-        if (st) dispatch({ type: "SET_STATION", station: st });
+        if (st) rawDispatch({ type: "SET_STATION", station: st });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -195,23 +270,31 @@ export function VirtualKitchenStudio() {
   const estimatedTotalCents = Math.max(699, nutrition.estimatedPriceCents + 350);
 
   const handleSelectStation = useCallback((station: CameraViewId) => {
-    dispatch({ type: "SET_STATION", station });
+    rawDispatch({ type: "SET_STATION", station });
   }, []);
 
   const handleSelectTool = useCallback((toolId: KitchenToolId) => {
-    dispatch({ type: "SELECT_TOOL", toolId });
-  }, []);
+    playKitchenSound("utensil", soundEnabled);
+    rawDispatch({ type: "SELECT_TOOL", toolId });
+  }, [soundEnabled]);
 
   const handleDropAtStation = useCallback(
     (station: StationId) => {
       if (!state.heldItemId) return;
       dispatch({ type: "MOVE_ITEM_TO_POSITION", uid: state.heldItemId, station });
     },
-    [state.heldItemId]
+    [state.heldItemId, dispatch]
+  );
+
+  const handleMoveHeldItem = useCallback(
+    (uid: string, station: StationId, offsetX: number, offsetZ: number) => {
+      rawDispatch({ type: "DRAG_ITEM_PREVIEW", uid, station, offsetX, offsetZ });
+    },
+    []
   );
 
   const handleCookTick = useCallback((deltaSec: number) => {
-    dispatch({ type: "COOK_TICK", deltaSec });
+    rawDispatch({ type: "COOK_TICK", deltaSec });
   }, []);
 
   const saveRecipeToDb = async (): Promise<RecipeDTO | null> => {
@@ -232,6 +315,17 @@ export function VirtualKitchenStudio() {
       showToast({
         title: "Kitchen is empty",
         description: "Add at least one ingredient before saving.",
+      });
+      return null;
+    }
+
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const unlinked = state.items.filter((i) => !uuidRegex.test(i.ingredient.id));
+    if (unlinked.length > 0) {
+      playKitchenSound("invalid", soundEnabled);
+      showToast({
+        title: "Seeded DB link required",
+        description: `Remove virtual-only item "${unlinked[0]!.ingredient.name}" or re-seed PostgreSQL to persist it.`,
       });
       return null;
     }
@@ -393,6 +487,15 @@ export function VirtualKitchenStudio() {
           <Button
             variant="ghost"
             size="sm"
+            aria-pressed={soundEnabled}
+            title={soundEnabled ? "Mute kitchen sound cues" : "Enable kitchen sound cues"}
+            onClick={toggleSound}
+          >
+            {soundEnabled ? "🔊" : "🔇"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => dispatch({ type: "RESET_KITCHEN" })}
           >
             Reset
@@ -478,6 +581,14 @@ export function VirtualKitchenStudio() {
           {leftTab === "pantry" ? (
             <>
               <CardHeader className="space-y-2.5 border-b border-border/70 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href="/supermarket"
+                    className="inline-flex w-full items-center justify-center rounded-xl border border-secondary/35 bg-secondary-soft/75 px-3 py-1.5 text-[11px] font-semibold text-secondary transition-colors hover:bg-secondary-soft"
+                  >
+                    Browse 72-Item Supermarket →
+                  </Link>
+                </div>
                 <input
                   type="search"
                   value={search}
@@ -485,7 +596,7 @@ export function VirtualKitchenStudio() {
                   placeholder="Search ingredients..."
                   className="h-9 w-full rounded-full border border-border bg-background px-3 text-xs text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                 />
-                <div className="flex gap-1 overflow-x-auto pb-1">
+                <div className="nc-no-scrollbar flex gap-1 overflow-x-auto pb-1">
                   {CATEGORIES.map((cat) => (
                     <button
                       key={cat}
@@ -668,6 +779,7 @@ export function VirtualKitchenStudio() {
               onSelectItem={(uid) => dispatch({ type: "SELECT_ITEM", uid })}
               onSelectTool={handleSelectTool}
               onDropAtStation={handleDropAtStation}
+              onMoveHeldItem={handleMoveHeldItem}
               onCookTick={handleCookTick}
             />
 
@@ -686,7 +798,7 @@ export function VirtualKitchenStudio() {
 
               {state.heldItemId ? (
                 <Badge variant="primary" className="shadow-md">
-                  Holding object — click a station pad to drop
+                  Drag across counter or click a station pad to drop
                 </Badge>
               ) : selectedItem ? (
                 <Badge variant="glass">
@@ -960,7 +1072,7 @@ export function VirtualKitchenStudio() {
         <div
           role="dialog"
           aria-modal="true"
-          className="nc-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
           onClick={() => setOrderModalOpen(false)}
         >
           <div

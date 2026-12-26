@@ -140,7 +140,7 @@ export function ToolRackBar({
         )}
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="nc-no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
         {KITCHEN_TOOL_LIST.map((tool) => {
           const isActive = activeTool === tool.id;
           const isRecommended =
@@ -594,6 +594,26 @@ export function StationWorkflowPanel({
           >
             Transfer All
           </Button>
+        </div>
+
+        {/* Arrangement Style */}
+        <div className="flex items-center gap-1">
+          <span className="mr-1 text-[10px] font-medium text-muted-foreground">Style:</span>
+          {(["classic", "composed", "artistic"] as const).map((arr) => (
+            <button
+              key={arr}
+              type="button"
+              onClick={() => dispatch({ type: "SET_ARRANGEMENT", arrangement: arr })}
+              className={cn(
+                "rounded-md border px-2 py-0.5 text-[10px] capitalize transition-colors cursor-pointer",
+                state.platingArrangement === arr
+                  ? "border-secondary bg-secondary-soft text-secondary font-semibold"
+                  : "border-border bg-surface text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {arr}
+            </button>
+          ))}
         </div>
 
         <div className="flex flex-wrap gap-1">

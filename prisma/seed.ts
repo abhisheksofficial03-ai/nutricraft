@@ -2,6 +2,7 @@ import "dotenv/config";
 import { hashPassword } from "../lib/auth/password";
 import { getDb } from "../lib/db";
 import { mapIngredientRow, mapRecipeRow } from "../lib/db/mappers";
+import { SUPERMARKET_ITEMS } from "../lib/kitchen/supermarket-catalog";
 import { normalizeIngredientName } from "../lib/validation/common";
 import type { OrderRecipeSnapshot } from "../types/domain";
 
@@ -498,6 +499,42 @@ async function runSeed() {
     ingredientByNorm.set(normalizedName, mapIngredientRow(existing));
   }
 
+  // 2b. Ensure all Virtual Supermarket ingredients exist in PostgreSQL (idempotent)
+  for (const sm of SUPERMARKET_ITEMS) {
+    const normalizedName = normalizeIngredientName(sm.name);
+    if (ingredientByNorm.has(normalizedName)) continue;
+    let existing = await db.orm.public.Ingredient.where({ normalizedName }).first();
+    if (!existing) {
+      existing = await db.orm.public.Ingredient.create({
+        name: sm.name,
+        normalizedName,
+        category: sm.dbCategory,
+        defaultUnit: sm.defaultUnit,
+        active: true,
+        iconKey: sm.iconKey,
+        colorHex: sm.colorHex,
+        pricePerUnitCents: sm.pricePerUnitCents,
+        isDemoData: true,
+        gramsPerPiece: sm.gramsPerPiece != null ? String(sm.gramsPerPiece) : null,
+        gramsPerCup: sm.gramsPerCup != null ? String(sm.gramsPerCup) : null,
+        densityGPerMl: sm.densityGPerMl != null ? String(sm.densityGPerMl) : null,
+        nutritionReferenceAmount: "100",
+        nutritionReferenceUnit: "g",
+        calories: sm.calories != null ? String(sm.calories) : null,
+        proteinGrams: sm.proteinGrams != null ? String(sm.proteinGrams) : null,
+        carbsGrams: sm.carbsGrams != null ? String(sm.carbsGrams) : null,
+        fatGrams: sm.fatGrams != null ? String(sm.fatGrams) : null,
+        fiberGrams: sm.fiberGrams != null ? String(sm.fiberGrams) : null,
+        sugarGrams: sm.sugarGrams != null ? String(sm.sugarGrams) : null,
+        sodiumMilligrams: sm.sodiumMilligrams != null ? String(sm.sodiumMilligrams) : null,
+        nutritionSource: "NutriCraft Virtual Supermarket reference (prototype)",
+        nutritionSourceRef: `SM-${sm.id.toUpperCase()}`,
+        nutritionVerified: false,
+      });
+    }
+    ingredientByNorm.set(normalizedName, mapIngredientRow(existing));
+  }
+
   const findIng = (name: string) => {
     const found = ingredientByNorm.get(normalizeIngredientName(name));
     if (!found) throw new Error(`Missing seeded ingredient: ${name}`);
@@ -824,7 +861,7 @@ async function runSeed() {
 
   console.log("Seed complete:");
   console.log(`- Users: ${demoUsers.length}`);
-  console.log(`- Ingredients: ${SEED_INGREDIENTS.length}`);
+  console.log(`- Ingredients: ${ingredientByNorm.size}`);
   console.log(`- Recipes: ${seedRecipes.length}`);
   console.log(`- Orders: ${sampleOrders.length}`);
   await db.close();

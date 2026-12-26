@@ -359,10 +359,11 @@ function WholeArchetypeMesh({
             [0, 0.05, -0.055, "#36466d"],
             [0.02, 0.1, 0.01, "#b5354e"],
             [-0.03, 0.095, -0.02, "#36466d"],
+            [-0.01, 0.048, 0.075, "#4c2f63"],
           ] as const).map(([x, y, z, col], i) => (
             <mesh key={i} position={[x, y, z]} castShadow>
-              <sphereGeometry args={[0.05, 14, 12]} />
-              <meshStandardMaterial color={col} roughness={0.34} />
+              <sphereGeometry args={[0.046, 16, 12]} />
+              <meshStandardMaterial color={col} roughness={0.28} metalness={0.05} />
             </mesh>
           ))}
         </group>
@@ -372,8 +373,13 @@ function WholeArchetypeMesh({
       return (
         <group>
           <mesh position={[0, 0.14, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.068, 0.082, 0.28, 18]} />
-            <meshStandardMaterial color={color} roughness={0.18} metalness={0.08} transparent opacity={0.92} />
+            <cylinderGeometry args={[0.068, 0.082, 0.28, 20]} />
+            <meshStandardMaterial color={color} roughness={0.16} metalness={0.1} transparent opacity={0.93} />
+          </mesh>
+          {/* Artisan cream label band */}
+          <mesh position={[0, 0.13, 0]}>
+            <cylinderGeometry args={[0.078, 0.081, 0.11, 20, 1, true]} />
+            <meshStandardMaterial color="#f5efe4" roughness={0.78} />
           </mesh>
           <mesh position={[0, 0.31, 0]} castShadow>
             <cylinderGeometry args={[0.025, 0.042, 0.09, 16]} />
@@ -381,7 +387,7 @@ function WholeArchetypeMesh({
           </mesh>
           <mesh position={[0, 0.36, 0]} castShadow>
             <cylinderGeometry args={[0.028, 0.026, 0.04, 12]} />
-            <meshStandardMaterial color="#cfa04d" metalness={0.7} roughness={0.28} />
+            <meshStandardMaterial color="#cfa04d" metalness={0.78} roughness={0.24} />
           </mesh>
         </group>
       );
@@ -409,12 +415,16 @@ function WholeArchetypeMesh({
       return (
         <group>
           <mesh position={[0, 0.095, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.072, 0.072, 0.19, 16]} />
-            <meshStandardMaterial color={color} roughness={0.58} />
+            <cylinderGeometry args={[0.072, 0.072, 0.19, 18]} />
+            <meshStandardMaterial color={color} roughness={0.55} />
+          </mesh>
+          <mesh position={[0, 0.095, 0]}>
+            <cylinderGeometry args={[0.074, 0.074, 0.07, 18, 1, true]} />
+            <meshStandardMaterial color="#f6efe3" roughness={0.82} />
           </mesh>
           <mesh position={[0, 0.205, 0]} castShadow>
-            <cylinderGeometry args={[0.068, 0.068, 0.038, 16]} />
-            <meshStandardMaterial color="#b9935a" metalness={0.65} roughness={0.28} />
+            <cylinderGeometry args={[0.068, 0.068, 0.038, 18]} />
+            <meshStandardMaterial color="#b9935a" metalness={0.72} roughness={0.26} />
           </mesh>
         </group>
       );
@@ -485,6 +495,24 @@ function WholeArchetypeMesh({
       );
 
     default:
+      if (def.key.includes("lemon") || def.key.includes("lime") || def.key.includes("citrus")) {
+        return (
+          <group rotation={[0, 0.3, Math.PI / 2]}>
+            <mesh position={[0.06, 0, 0]} scale={[0.92, 1.24, 0.92]} castShadow receiveShadow>
+              <sphereGeometry args={[0.078, 20, 14]} />
+              <meshStandardMaterial color={color} roughness={0.38} />
+            </mesh>
+            <mesh position={[0.06, 0.098, 0]}>
+              <coneGeometry args={[0.022, 0.032, 10]} />
+              <meshStandardMaterial color={color} roughness={0.42} />
+            </mesh>
+            <mesh position={[0.06, -0.098, 0]} rotation={[Math.PI, 0, 0]}>
+              <coneGeometry args={[0.02, 0.028, 10]} />
+              <meshStandardMaterial color={color} roughness={0.42} />
+            </mesh>
+          </group>
+        );
+      }
       return (
         <mesh position={[0, 0.09, 0]} castShadow receiveShadow>
           <sphereGeometry args={[0.105, 18, 14]} />

@@ -89,7 +89,7 @@ export function AppHeader() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                  "rounded-full px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                   active
                     ? "bg-primary text-primary-foreground shadow-[var(--shadow-soft)]"
                     : "text-muted-foreground hover:bg-surface-muted hover:text-foreground"

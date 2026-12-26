@@ -104,6 +104,15 @@ body {
   font-family: var(--font-fraunces), Georgia, Cambria, serif;
 }
 
+.nc-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nc-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Editorial subtle animations */
 @keyframes nc-fade-up {
   from {

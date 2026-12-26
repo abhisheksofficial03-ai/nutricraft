@@ -23,12 +23,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
       <ToastProvider>
-        <div className="flex min-h-full flex-1 flex-col bg-background text-foreground">
+        <div className="flex min-h-full min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground">
           <Suspense fallback={<HeaderFallback />}>
             <AppHeader />
           </Suspense>
 
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+          <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
             {children}
           </main>
 

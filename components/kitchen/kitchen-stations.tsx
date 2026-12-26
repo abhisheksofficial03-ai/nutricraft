@@ -202,6 +202,7 @@ export function KitchenStationsArchitecture({
   mixBlendColor,
   activeCookware,
   isCooking,
+  cookMethod,
   heatLevel,
   platingVessel,
   garnishes,
@@ -217,6 +218,7 @@ export function KitchenStationsArchitecture({
   mixBlendColor: string;
   activeCookware: "frying_pan" | "saucepan" | "cooking_pot";
   isCooking: boolean;
+  cookMethod: string;
   heatLevel: number;
   platingVessel: "serving_plate" | "serving_bowl";
   garnishes: readonly GarnishId[];
@@ -225,10 +227,23 @@ export function KitchenStationsArchitecture({
   onSelectStationDrop: (station: StationId) => void;
 }) {
   const mixRef = useRef<Group>(null);
+  const plateHaloRef = useRef<Mesh>(null);
+  const burnerGlowRef = useRef<Mesh>(null);
 
   useFrame((state) => {
+    const t = state.clock.elapsedTime;
     if (mixRef.current && mixComplete) {
-      mixRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.6) * 0.08;
+      mixRef.current.rotation.y = Math.sin(t * 0.6) * 0.08;
+    }
+    if (plateHaloRef.current && platingFinalized) {
+      const pulse = 1 + Math.sin(t * 2.2) * 0.035;
+      plateHaloRef.current.scale.set(pulse, pulse, 1);
+    }
+    if (burnerGlowRef.current && isCooking && heatLevel > 0) {
+      const pulse = 0.78 + Math.sin(t * (3.5 + heatLevel * 1.4)) * 0.18;
+      burnerGlowRef.current.scale.set(1, 1, 1);
+      const mat = burnerGlowRef.current.material as { opacity?: number };
+      if (typeof mat.opacity === "number") mat.opacity = pulse;
     }
   });
 
@@ -412,14 +427,39 @@ export function KitchenStationsArchitecture({
         </RoundedBox>
 
         {/* Left Burner Ring */}
-        <mesh position={[-0.33, 0.016, 0.08]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.28, 0.34, 32]} />
+        <mesh ref={burnerGlowRef} position={[-0.33, 0.016, 0.08]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.28, 0.36, 32]} />
           <meshBasicMaterial
-            color={isCooking && activeCookware === "frying_pan" ? "#e47154" : heatLevel > 0 ? "#b8553a" : "#4a4540"}
+            color={
+              isCooking && activeCookware === "frying_pan"
+                ? heatLevel >= 3
+                  ? "#ff5526"
+                  : "#e47154"
+                : heatLevel > 0
+                ? "#b8553a"
+                : "#4a4540"
+            }
             transparent
             opacity={isCooking && activeCookware === "frying_pan" ? 0.95 : 0.5}
           />
         </mesh>
+
+        {/* Simmering liquid shimmer inside active cookware */}
+        {isCooking && (cookMethod === "boil" || cookMethod === "simmer") ? (
+          <mesh
+            position={
+              activeCookware === "frying_pan"
+                ? [-0.33, 0.095, 0.08]
+                : activeCookware === "saucepan"
+                ? [0.39, 0.165, -0.32]
+                : [0.39, 0.21, 0.22]
+            }
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <circleGeometry args={[activeCookware === "frying_pan" ? 0.3 : 0.18, 24]} />
+            <meshBasicMaterial color="#e8c882" transparent opacity={0.42} />
+          </mesh>
+        ) : null}
 
         {/* Right Burner Ring (rear) */}
         <mesh position={[0.39, 0.016, -0.32]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -538,6 +578,12 @@ export function KitchenStationsArchitecture({
               roughness={0.4}
             />
           </mesh>
+          {platingFinalized && platingVessel === "serving_plate" ? (
+            <mesh ref={plateHaloRef} position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.48, 0.53, 40]} />
+              <meshBasicMaterial color="#e8b34b" transparent opacity={0.62} />
+            </mesh>
+          ) : null}
           {platingVessel === "serving_plate" ? (
             <PlatedGarnishes position={[0, 0.018, 0]} garnishes={garnishes} />
           ) : null}

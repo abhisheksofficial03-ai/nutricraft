@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { EditRecipeModal } from "@/components/recipes/edit-recipe-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +27,7 @@ export function LiveRecipeBrowser() {
   const [mineOnly, setMineOnly] = useState(false);
 
   const [selectedRecipe, setSelectedRecipe] = useState<RecipeDTO | null>(null);
+  const [editingRecipe, setEditingRecipe] = useState<RecipeDTO | null>(null);
   const [orderServings, setOrderServings] = useState(2);
   const [deliveryAddress, setDeliveryAddress] = useState("742 Evergreen Terrace, Apt 4B");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("ONLINE_PAYMENT");
@@ -295,7 +297,7 @@ export function LiveRecipeBrowser() {
         <div
           role="dialog"
           aria-modal="true"
-          className="nc-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
           onClick={() => setSelectedRecipe(null)}
         >
           <div
@@ -418,14 +420,26 @@ export function LiveRecipeBrowser() {
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {canDeleteSelected ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void handleDelete(selectedRecipe)}
-                    className="text-primary hover:bg-primary-soft"
-                  >
-                    Delete Recipe
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setEditingRecipe(selectedRecipe);
+                        setSelectedRecipe(null);
+                      }}
+                    >
+                      Edit Recipe
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void handleDelete(selectedRecipe)}
+                      className="text-primary hover:bg-primary-soft"
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 ) : (
                   <span />
                 )}
@@ -447,6 +461,18 @@ export function LiveRecipeBrowser() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {editingRecipe ? (
+        <EditRecipeModal
+          recipe={editingRecipe}
+          onClose={() => setEditingRecipe(null)}
+          onSaved={(updated) => {
+            setEditingRecipe(null);
+            setSelectedRecipe(updated);
+            setRecipes((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+          }}
+        />
       ) : null}
     </div>
   );

@@ -14,6 +14,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     description: "Overview of your nutrition snapshot and recent recipes.",
   },
   {
+    label: "Supermarket",
+    href: "/supermarket",
+    description: "Browse 70+ Indian and international ingredients and stock your pantry.",
+  },
+  {
     label: "Virtual Kitchen",
     href: "/kitchen",
     description: "Interactive 3D kitchen for building recipes with live nutrition.",

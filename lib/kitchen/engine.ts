@@ -103,6 +103,7 @@ export type KitchenAction =
   | { type: "UPDATE_ITEM_QTY"; uid: string; quantity?: number; unit?: MeasurementUnit }
   | { type: "ROTATE_ITEM"; uid: string; deltaRad?: number }
   | { type: "MOVE_ITEM_TO_POSITION"; uid: string; station: StationId; offsetX?: number; offsetZ?: number; container?: ContainerId | null }
+  | { type: "DRAG_ITEM_PREVIEW"; uid: string; station: StationId; offsetX: number; offsetZ: number }
   | { type: "TRANSFER_TO_CONTAINER"; uid: string; container: ContainerId }
   | { type: "PERFORM_PREP"; uid: string; action: PrepAction; now: number }
   | { type: "SET_MIX_BOWL"; bowl: "mixing_bowl" | "prep_bowl" }
@@ -520,6 +521,25 @@ export function kitchenReducer(state: KitchenState, action: KitchenAction): Kitc
           action.station === "cooking" && !def.canCook
             ? `${target.ingredient.name} is best used raw or as a finishing drizzle.`
             : undefined
+        ),
+      };
+    }
+
+    case "DRAG_ITEM_PREVIEW": {
+      const clampedX = Math.max(-0.55, Math.min(0.55, action.offsetX));
+      const clampedZ = Math.max(-0.45, Math.min(0.45, action.offsetZ));
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.uid === action.uid
+            ? {
+                ...item,
+                station: action.station,
+                offsetX: clampedX,
+                offsetZ: clampedZ,
+                plated: action.station === "plating",
+              }
+            : item
         ),
       };
     }

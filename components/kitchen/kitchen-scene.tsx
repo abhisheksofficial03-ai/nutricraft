@@ -24,9 +24,11 @@ import type { KitchenState } from "@/lib/kitchen/engine";
 
 function CameraRig({
   viewId,
+  platingFinalized,
   controlsRef,
 }: {
   viewId: CameraViewId;
+  platingFinalized: boolean;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
 }) {
   const { camera } = useThree();
@@ -35,17 +37,22 @@ function CameraRig({
   const desiredTarget = useRef(new Vector3(...OVERVIEW_CAMERA.target));
 
   useEffect(() => {
-    const preset =
-      viewId === "overview"
+    const preset: {
+      position: readonly [number, number, number];
+      target: readonly [number, number, number];
+    } =
+      platingFinalized && viewId === "plating"
+        ? { position: [3.2, 1.92, 2.05], target: [3.22, 1.04, 0.1] }
+        : viewId === "overview"
         ? OVERVIEW_CAMERA
         : {
             position: KITCHEN_STATIONS[viewId].cameraPosition,
             target: KITCHEN_STATIONS[viewId].cameraTarget,
           };
-    desiredPos.current.set(...preset.position);
-    desiredTarget.current.set(...preset.target);
+    desiredPos.current.set(preset.position[0], preset.position[1], preset.position[2]);
+    desiredTarget.current.set(preset.target[0], preset.target[1], preset.target[2]);
     isTweening.current = true;
-  }, [viewId]);
+  }, [viewId, platingFinalized]);
 
   useFrame((_, delta) => {
     if (!isTweening.current || !controlsRef.current) return;
@@ -87,12 +94,46 @@ function CookingTicker({
   return null;
 }
 
+function stationFromWorldX(x: number): StationId {
+  if (x < -2.48) return "pantry";
+  if (x < -0.82) return "cutting";
+  if (x < 0.82) return "mixing";
+  if (x < 2.48) return "cooking";
+  return "plating";
+}
+
+function platedSlotOffset(
+  idx: number,
+  total: number,
+  arrangement: KitchenState["platingArrangement"]
+): [number, number] {
+  if (arrangement === "classic") {
+    const angle = (idx / Math.max(1, total)) * Math.PI * 2;
+    const r = total <= 1 ? 0 : 0.16;
+    return [Math.cos(angle) * r, Math.sin(angle) * r];
+  }
+  if (arrangement === "artistic") {
+    const t = idx - (total - 1) / 2;
+    return [t * 0.11, -t * 0.07];
+  }
+  // composed (balanced quadrant layout)
+  const presets: readonly [number, number][] = [
+    [-0.14, 0.05],
+    [0.13, -0.04],
+    [-0.02, -0.14],
+    [0.06, 0.13],
+    [0.0, 0.0],
+  ];
+  return presets[idx % presets.length]!;
+}
+
 export function KitchenScene({
   state,
   isDark,
   onSelectItem,
   onSelectTool,
   onDropAtStation,
+  onMoveHeldItem,
   onCookTick,
 }: {
   state: KitchenState;
@@ -100,9 +141,19 @@ export function KitchenScene({
   onSelectItem: (uid: string | null) => void;
   onSelectTool: (id: KitchenToolId) => void;
   onDropAtStation: (station: StationId) => void;
+  onMoveHeldItem: (uid: string, station: StationId, offsetX: number, offsetZ: number) => void;
   onCookTick: (deltaSec: number) => void;
 }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const draggingRef = useRef(false);
+
+  // Release OrbitControls if component unmounts or held item is cleared
+  useEffect(() => {
+    if (!state.heldItemId && controlsRef.current) {
+      draggingRef.current = false;
+      controlsRef.current.enabled = true;
+    }
+  }, [state.heldItemId]);
 
   const mixBlendColor = useMemo(() => {
     const mixItems = state.items.filter((i) => i.station === "mixing");
@@ -111,6 +162,26 @@ export function KitchenScene({
   }, [state.items]);
 
   const anim = state.animation;
+  const platedItems = state.items.filter((i) => i.station === "plating");
+
+  const handleCounterPointerMove = (pointX: number, pointZ: number) => {
+    if (!state.heldItemId || !draggingRef.current) return;
+    const clampedX = Math.max(-4.0, Math.min(4.0, pointX));
+    const clampedZ = Math.max(-0.95, Math.min(0.95, pointZ));
+    const targetStation = stationFromWorldX(clampedX);
+    const held = state.items.find((i) => i.uid === state.heldItemId);
+    if (!held) return;
+    const baseSlot =
+      KITCHEN_STATIONS[targetStation].slotPositions[
+        held.slotIndex % KITCHEN_STATIONS[targetStation].slotPositions.length
+      ]!;
+    onMoveHeldItem(
+      held.uid,
+      targetStation,
+      Number((clampedX - baseSlot[0]).toFixed(3)),
+      Number((clampedZ - baseSlot[2]).toFixed(3))
+    );
+  };
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-[1.75rem] bg-surface-muted">
@@ -119,6 +190,12 @@ export function KitchenScene({
         dpr={[1, 2]}
         camera={{ position: OVERVIEW_CAMERA.position, fov: 39 }}
         onPointerMissed={() => onSelectItem(null)}
+        onPointerUp={() => {
+          if (draggingRef.current && controlsRef.current) {
+            draggingRef.current = false;
+            controlsRef.current.enabled = true;
+          }
+        }}
       >
         <color attach="background" args={[isDark ? "#1a1511" : "#f3ece1"]} />
         <fog attach="fog" args={[isDark ? "#1a1511" : "#f3ece1", 11, 23]} />
@@ -136,11 +213,46 @@ export function KitchenScene({
           shadow-camera-bottom={-5}
         />
         <pointLight position={[-3.0, 3.0, 2.0]} intensity={isDark ? 1.6 : 0.85} color="#ffe6bf" />
-        <pointLight position={[1.65, 2.5, 1.6]} intensity={state.isCooking ? 2.4 : 1.3} color="#ffc996" />
-        <pointLight position={[3.35, 2.4, 1.4]} intensity={isDark ? 1.5 : 0.9} color="#fff2dc" />
+        <pointLight position={[1.65, 2.5, 1.6]} intensity={state.isCooking ? 2.8 : 1.3} color="#ffc07c" />
+        <pointLight
+          position={[3.35, state.platingFinalized ? 2.0 : 2.4, state.platingFinalized ? 0.8 : 1.4]}
+          intensity={state.platingFinalized ? 2.8 : isDark ? 1.5 : 0.9}
+          color={state.platingFinalized ? "#fff1cb" : "#fff2dc"}
+        />
 
-        <CameraRig viewId={state.activeStation} controlsRef={controlsRef} />
+        <CameraRig
+          viewId={state.activeStation}
+          platingFinalized={state.platingFinalized}
+          controlsRef={controlsRef}
+        />
         <CookingTicker isCooking={state.isCooking} onTick={onCookTick} />
+
+        {/* Invisible countertop drag plane active ONLY while an object is held */}
+        {state.heldItemId ? (
+          <mesh
+            position={[0, 0.99, 0.02]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              draggingRef.current = true;
+              if (controlsRef.current) controlsRef.current.enabled = false;
+              handleCounterPointerMove(e.point.x, e.point.z);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingRef.current) return;
+              e.stopPropagation();
+              handleCounterPointerMove(e.point.x, e.point.z);
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              draggingRef.current = false;
+              if (controlsRef.current) controlsRef.current.enabled = true;
+            }}
+          >
+            <planeGeometry args={[8.8, 2.4]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+        ) : null}
 
         <KitchenStationsArchitecture
           isDark={isDark}
@@ -151,6 +263,7 @@ export function KitchenScene({
           mixBlendColor={mixBlendColor}
           activeCookware={state.activeCookware}
           isCooking={state.isCooking}
+          cookMethod={state.cookMethod}
           heatLevel={state.heatLevel}
           platingVessel={state.platingVessel}
           garnishes={state.garnishes}
@@ -249,7 +362,14 @@ export function KitchenScene({
           } else if (item.station === "mixing" && state.mixBowl === "prep_bowl") {
             y = 1.05;
           }
-          const pos: [number, number, number] = [baseSlot[0], y, baseSlot[2]];
+          let pos: [number, number, number] = [baseSlot[0], y, baseSlot[2]];
+          if (item.station === "plating") {
+            const platedIdx = platedItems.findIndex((p) => p.uid === item.uid);
+            const [ox, oz] = platedSlotOffset(platedIdx, platedItems.length, state.platingArrangement);
+            const vesselCenter: [number, number] =
+              state.platingVessel === "serving_bowl" ? [3.62, -0.34] : [3.2, 0.14];
+            pos = [vesselCenter[0] + ox, state.platingVessel === "serving_bowl" ? 1.12 : 1.03, vesselCenter[1] + oz];
+          }
           return (
             <KitchenIngredientObject
               key={item.uid}
