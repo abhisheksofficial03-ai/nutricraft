@@ -3,18 +3,48 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import type { SelectedKitchenIngredient } from "@/components/kitchen/kitchen-scene";
+import {
+  SelectedIngredientPanel,
+  StationNavBar,
+  StationWorkflowPanel,
+  ToolRackBar,
+} from "@/components/kitchen/kitchen-hud-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import {
+  getIngredientDef,
+  KITCHEN_STATION_ORDER,
+  KITCHEN_STATIONS,
+  KITCHEN_TOOLS,
+  type CameraViewId,
+  type KitchenToolId,
+  type StationId,
+} from "@/lib/kitchen/catalog";
+import {
+  createInitialKitchenState,
+  getRecipeProgressSummary,
+  kitchenReducer,
+} from "@/lib/kitchen/engine";
 import { calculateRecipeNutrition } from "@/lib/nutrition/calculator";
 import { formatCurrency } from "@/lib/orders/state-machine";
-import { getServerThemeSnapshot, getThemeSnapshot, subscribeTheme } from "@/lib/theme";
-import type { IngredientDTO, MeasurementUnit, PaymentMethod, RecipeDTO } from "@/types/domain";
+import {
+  getServerThemeSnapshot,
+  getThemeSnapshot,
+  subscribeTheme,
+} from "@/lib/theme";
+import type { IngredientDTO, PaymentMethod, RecipeDTO } from "@/types/domain";
 
 const KitchenScene = dynamic(
   () => import("@/components/kitchen/kitchen-scene").then((m) => m.KitchenScene),
@@ -24,7 +54,7 @@ const KitchenScene = dynamic(
       <div className="flex h-full w-full flex-col items-center justify-center rounded-[1.75rem] bg-surface-muted p-6 text-center">
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         <p className="mt-3 text-sm font-medium text-foreground">
-          Preparing your 3D Virtual Kitchen...
+          Preparing your 5-station 3D Virtual Kitchen...
         </p>
       </div>
     ),
@@ -32,7 +62,6 @@ const KitchenScene = dynamic(
 );
 
 const CATEGORIES = ["all", "grain", "protein", "produce", "dairy", "fruit", "fat", "spice"] as const;
-const UNITS: readonly MeasurementUnit[] = ["g", "kg", "ml", "l", "cup", "tbsp", "tsp", "piece", "oz"];
 
 export function VirtualKitchenStudio() {
   const router = useRouter();
@@ -44,74 +73,100 @@ export function VirtualKitchenStudio() {
     getServerThemeSnapshot
   );
 
+  const [state, dispatch] = useReducer(
+    kitchenReducer,
+    undefined,
+    createInitialKitchenState
+  );
+
   const [catalog, setCatalog] = useState<IngredientDTO[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [recipes, setRecipes] = useState<RecipeDTO[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [leftTab, setLeftTab] = useState<"pantry" | "recipe">("pantry");
+  const [rightTab, setRightTab] = useState<"workspace" | "nutrition" | "log">("workspace");
+
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
-  const [items, setItems] = useState<SelectedKitchenIngredient[]>([]);
-  const [selectedUid, setSelectedUid] = useState<string | null>(null);
-  const uidCounter = useRef(1);
-
-  // Recipe metadata
-  const [recipeTitle, setRecipeTitle] = useState("My NutriCraft Bowl");
-  const [servings, setServings] = useState(2);
-  const [category, setCategory] = useState<"breakfast" | "lunch" | "dinner" | "snack">("lunch");
+  // Save & Order modals
   const [saving, setSaving] = useState(false);
-
-  // Order modal state
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [lastSavedRecipe, setLastSavedRecipe] = useState<RecipeDTO | null>(null);
   const [deliveryAddress, setDeliveryAddress] = useState("742 Evergreen Terrace, Apt 4B");
   const [addressEdited, setAddressEdited] = useState(false);
-  const effectiveDeliveryAddress = addressEdited ? deliveryAddress : (user?.address || deliveryAddress);
+  const effectiveDeliveryAddress = addressEdited
+    ? deliveryAddress
+    : user?.address || deliveryAddress;
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("ONLINE_PAYMENT");
   const [placingOrder, setPlacingOrder] = useState(false);
 
+  // Load real PostgreSQL ingredients & recipes
   useEffect(() => {
-    let cancelled = false;
-    async function loadIngredients() {
-      try {
-        const res = await fetch("/api/ingredients", { cache: "no-store" });
-        const json = (await res.json()) as {
-          ok: boolean;
-          data?: { ingredients: IngredientDTO[] };
-        };
-        if (!cancelled && json.ok && json.data?.ingredients) {
-          setCatalog(json.data.ingredients);
-          // Pre-place 3 colorful starter items so the 3D kitchen feels alive immediately
-          const starters = ["Quinoa, Cooked", "Salmon Fillet", "Cherry Tomatoes"];
-          const preloaded: SelectedKitchenIngredient[] = [];
-          for (const name of starters) {
-            const match = json.data.ingredients.find((i) => i.name === name);
-            if (match) {
-              preloaded.push({
-                uid: `kit-${uidCounter.current++}`,
-                ingredient: match,
-                quantity: name === "Salmon Fillet" ? 150 : 120,
-                unit: match.defaultUnit,
-              });
+    let active = true;
+    Promise.all([
+      fetch("/api/ingredients", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/recipes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(
+        ([ingJson, recJson]: [
+          { ok?: boolean; data?: { ingredients: IngredientDTO[] } } | null,
+          { ok?: boolean; data?: { recipes: RecipeDTO[] } } | null,
+        ]) => {
+          if (!active) return;
+          if (ingJson?.ok && ingJson.data?.ingredients) {
+            setCatalog(ingJson.data.ingredients);
+          }
+          if (recJson?.ok && recJson.data?.recipes) {
+            setRecipes(recJson.data.recipes);
+            if (recJson.data.recipes.length > 0) {
+              dispatch({ type: "LOAD_RECIPE", recipe: recJson.data.recipes[0]! });
             }
           }
-          if (preloaded.length > 0) {
-            setItems(preloaded);
-            setSelectedUid(preloaded[0]!.uid);
-          }
         }
-      } catch {
+      )
+      .catch(() => {
         showToast({
-          title: "Could not load ingredients",
-          description: "Check that PostgreSQL is running and seeded.",
+          title: "Could not load kitchen catalog",
+          description: "Verify PostgreSQL is running and seeded.",
         });
-      } finally {
-        if (!cancelled) setLoadingCatalog(false);
-      }
-    }
-    void loadIngredients();
+      })
+      .finally(() => {
+        if (active) setLoadingData(false);
+      });
+
     return () => {
-      cancelled = true;
+      active = false;
     };
   }, [showToast]);
+
+  // Clear ephemeral 3D tool animation once duration passes
+  useEffect(() => {
+    if (!state.animation) return;
+    const timer = window.setTimeout(() => {
+      dispatch({ type: "CLEAR_ANIMATION" });
+    }, state.animation.durationMs);
+    return () => window.clearTimeout(timer);
+  }, [state.animation]);
+
+  // Keyboard shortcuts for stations (0 overview, 1-5 stations, Esc drop/deselect)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (event.key === "Escape") {
+        if (state.heldItemId) dispatch({ type: "PICK_UP_ITEM", uid: null });
+        else dispatch({ type: "SELECT_ITEM", uid: null });
+      } else if (event.key === "0") {
+        dispatch({ type: "SET_STATION", station: "overview" });
+      } else if (["1", "2", "3", "4", "5"].includes(event.key)) {
+        const idx = Number(event.key) - 1;
+        const st = KITCHEN_STATION_ORDER[idx];
+        if (st) dispatch({ type: "SET_STATION", station: st });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [state.heldItemId]);
 
   const filteredCatalog = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -125,98 +180,115 @@ export function VirtualKitchenStudio() {
   const nutrition = useMemo(
     () =>
       calculateRecipeNutrition(
-        items.map((item) => ({
+        state.items.map((item) => ({
           ingredient: item.ingredient,
           quantity: item.quantity,
           unit: item.unit,
         })),
-        servings
+        state.servings
       ),
-    [items, servings]
+    [state.items, state.servings]
   );
 
+  const progress = useMemo(() => getRecipeProgressSummary(state), [state]);
+  const selectedItem = state.items.find((i) => i.uid === state.selectedItemId) ?? null;
   const estimatedTotalCents = Math.max(699, nutrition.estimatedPriceCents + 350);
 
-  const addIngredient = (ingredient: IngredientDTO) => {
-    const defaultQty =
-      ingredient.defaultUnit === "piece"
-        ? 1
-        : ingredient.defaultUnit === "tbsp" || ingredient.defaultUnit === "tsp"
-        ? 1
-        : 100;
+  const handleSelectStation = useCallback((station: CameraViewId) => {
+    dispatch({ type: "SET_STATION", station });
+  }, []);
 
-    const uid = `kit-${uidCounter.current++}`;
-    setItems((prev) => [
-      ...prev,
-      { uid, ingredient, quantity: defaultQty, unit: ingredient.defaultUnit },
-    ]);
-    setSelectedUid(uid);
-    showToast({
-      title: `Placed ${ingredient.name}`,
-      description: "Added to the 3D countertop and nutrition total.",
-      tone: "success",
-    });
-  };
+  const handleSelectTool = useCallback((toolId: KitchenToolId) => {
+    dispatch({ type: "SELECT_TOOL", toolId });
+  }, []);
 
-  const updateItem = (uid: string, patch: Partial<Pick<SelectedKitchenIngredient, "quantity" | "unit">>) => {
-    setItems((prev) => prev.map((row) => (row.uid === uid ? { ...row, ...patch } : row)));
-  };
+  const handleDropAtStation = useCallback(
+    (station: StationId) => {
+      if (!state.heldItemId) return;
+      dispatch({ type: "MOVE_ITEM_TO_POSITION", uid: state.heldItemId, station });
+    },
+    [state.heldItemId]
+  );
 
-  const removeItem = (uid: string) => {
-    setItems((prev) => prev.filter((row) => row.uid !== uid));
-    if (selectedUid === uid) setSelectedUid(null);
-  };
+  const handleCookTick = useCallback((deltaSec: number) => {
+    dispatch({ type: "COOK_TICK", deltaSec });
+  }, []);
 
   const saveRecipeToDb = async (): Promise<RecipeDTO | null> => {
     if (!user) {
       showToast({
         title: "Sign in required",
-        description: "Please sign in to save your Virtual Kitchen recipe to PostgreSQL.",
+        description: "Sign in to save your Virtual Kitchen recipe to PostgreSQL.",
       });
       router.push("/login");
       return null;
     }
 
-    if (items.length === 0) {
+    if (state.items.length === 0) {
+      dispatch({
+        type: "SET_STATION",
+        station: "pantry",
+      });
       showToast({
-        title: "Add ingredients first",
-        description: "Place at least one ingredient into your Virtual Kitchen.",
+        title: "Kitchen is empty",
+        description: "Add at least one ingredient before saving.",
       });
       return null;
     }
 
     setSaving(true);
     try {
-      const res = await fetch("/api/recipes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: recipeTitle.trim() || "Custom Virtual Kitchen Recipe",
-          description: `Built interactively in NutriCraft 3D Virtual Kitchen with ${items.length} ingredients.`,
-          servings,
-          prepMinutes: Math.max(10, items.length * 4),
-          cookMinutes: 15,
-          difficulty: items.length > 5 ? "moderate" : "easy",
-          category,
-          isPublic: false,
-          ingredients: items.map((item, idx) => ({
-            ingredientId: item.ingredient.id,
-            quantity: String(item.quantity),
-            unit: item.unit,
-            displayOrder: idx,
-          })),
-          steps: [
+      const stepsPayload = state.activeRecipe?.steps.length
+        ? state.activeRecipe.steps.map((s, idx) => ({
+            stepNumber: idx + 1,
+            instructions: s.instructions,
+            durationMinutes: s.durationMinutes,
+          }))
+        : [
             {
               stepNumber: 1,
-              instructions: "Prepare and portion all selected Virtual Kitchen ingredients on the chopping board.",
+              instructions: "Prepare ingredients on the Cutting & Prep station using appropriate knives.",
               durationMinutes: 5,
             },
             {
               stepNumber: 2,
-              instructions: "Combine ingredients in the prep bowl or cook gently in the skillet as needed.",
+              instructions: "Combine ingredients at the Mixing Station and cook as needed on the Induction Range.",
               durationMinutes: 10,
             },
-          ],
+            {
+              stepNumber: 3,
+              instructions: `Plate on ${KITCHEN_TOOLS[state.platingVessel].name}${
+                state.garnishes.length > 0 ? ` and garnish with ${state.garnishes.join(", ")}.` : "."
+              }`,
+              durationMinutes: 2,
+            },
+          ];
+
+      const res = await fetch("/api/recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: state.recipeTitle.trim() || "Custom Virtual Kitchen Recipe",
+          description: `Prepared in NutriCraft 3D Virtual Kitchen (${state.items.length} ingredients, ${progress.completionPercent}% workflow completed).`,
+          servings: state.servings,
+          prepMinutes: Math.max(10, state.items.length * 4),
+          cookMinutes: state.items.some((i) => i.cookState !== "raw") ? 15 : 0,
+          difficulty: state.items.length > 5 ? "moderate" : "easy",
+          category: state.recipeCategory,
+          isPublic: false,
+          ingredients: state.items.map((item, idx) => ({
+            ingredientId: item.ingredient.id,
+            quantity: String(item.quantity),
+            unit: item.unit,
+            displayOrder: idx,
+            preparationNote:
+              item.prepState !== "whole" || item.cookState !== "raw"
+                ? [item.prepState !== "whole" ? item.prepState : null, item.cookState !== "raw" ? item.cookState : null]
+                    .filter(Boolean)
+                    .join(", ")
+                : null,
+          })),
+          steps: stepsPayload,
         }),
       });
       const json = (await res.json()) as {
@@ -233,9 +305,10 @@ export function VirtualKitchenStudio() {
       }
 
       setLastSavedRecipe(json.data.recipe);
+      setRecipes((prev) => [json.data!.recipe, ...prev]);
       showToast({
         title: "Saved to PostgreSQL!",
-        description: `"${json.data.recipe.title}" is now persisted in your recipe library.`,
+        description: `"${json.data.recipe.title}" is persisted with your prep notes.`,
         tone: "success",
       });
       return json.data.recipe;
@@ -247,11 +320,9 @@ export function VirtualKitchenStudio() {
     }
   };
 
-  const handleSaveAndOpenOrder = async () => {
+  const handleSaveAndOrder = async () => {
     const saved = await saveRecipeToDb();
-    if (saved) {
-      setOrderModalOpen(true);
-    }
+    if (saved) setOrderModalOpen(true);
   };
 
   const handlePlaceOrder = async () => {
@@ -263,10 +334,10 @@ export function VirtualKitchenStudio() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           recipeId: lastSavedRecipe.id,
-          servings,
+          servings: state.servings,
           deliveryAddress: effectiveDeliveryAddress,
           paymentMethod,
-          customerNotes: "Created via 3D Virtual Kitchen studio.",
+          customerNotes: `Prepared in 3D Virtual Kitchen (${state.platingVessel.replace("_", " ")}).`,
         }),
       });
       const json = (await res.json()) as {
@@ -281,187 +352,385 @@ export function VirtualKitchenStudio() {
         });
         return;
       }
-
       setOrderModalOpen(false);
       showToast({
         title: `Order ${json.data.order.orderNumber} placed!`,
-        description: "Redirecting to live order tracking and simulated payment.",
+        description: "Redirecting to live tracking & simulated payment.",
         tone: "success",
       });
       router.push("/orders");
-    } catch {
-      showToast({ title: "Network error", description: "Could not place order." });
     } finally {
       setPlacingOrder(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Compact Studio Header */}
-      <div className="flex flex-col gap-4 rounded-3xl border border-border bg-surface p-5 shadow-[var(--shadow-soft)] lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-4">
+      {/* Premium Studio Command Header */}
+      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-surface p-4 shadow-[var(--shadow-soft)] lg:flex-row lg:items-center lg:justify-between lg:px-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="primary">Interactive 3D Studio</Badge>
-            <Badge variant="secondary">PostgreSQL Ingredients</Badge>
+            <Badge variant="primary">5-Station 3D Studio</Badge>
+            <Badge variant="secondary">Live Nutrition</Badge>
+            <Badge variant="outline" className="tabular-nums">
+              Workflow {progress.completionPercent}%
+            </Badge>
           </div>
-          <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+          <h1 className="font-display text-2xl font-medium tracking-tight text-foreground">
             Virtual Kitchen
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Drag to orbit · Click ingredients on the left to place them on the 3D
-            countertop, tweak quantities, and see live nutrition update instantly.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0 lg:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
           <input
             aria-label="Recipe name"
             type="text"
-            value={recipeTitle}
-            onChange={(e) => setRecipeTitle(e.target.value)}
+            value={state.recipeTitle}
+            onChange={(e) => dispatch({ type: "SET_RECIPE_META", title: e.target.value })}
             placeholder="Recipe title..."
-            className="h-10 w-44 rounded-full border border-border bg-background px-4 text-sm text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 xl:w-52"
+            className="h-9 w-44 rounded-full border border-border bg-background px-3.5 text-xs text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 xl:w-52"
           />
-          <Button variant="outline" size="md" disabled={saving} onClick={() => void saveRecipeToDb()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => dispatch({ type: "RESET_KITCHEN" })}
+          >
+            Reset
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={saving}
+            onClick={() => void saveRecipeToDb()}
+          >
             {saving ? "Saving..." : "Save Recipe"}
           </Button>
-          <Button variant="primary" size="md" disabled={saving} onClick={() => void handleSaveAndOpenOrder()}>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={saving}
+            onClick={() => void handleSaveAndOrder()}
+          >
             Save &amp; Order
           </Button>
         </div>
       </div>
 
-      {/* Main 3-column Interactive Workbench */}
-      <div className="grid gap-5 xl:grid-cols-12">
-        {/* LEFT: Ingredient Pantry Catalog */}
-        <Card className="flex max-h-[680px] flex-col overflow-hidden xl:col-span-3">
-          <CardHeader className="space-y-3 border-b border-border/70 p-4">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Pantry Catalog</CardTitle>
-              <span className="text-xs text-muted-foreground">{catalog.length} items</span>
-            </div>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search ingredients..."
-              className="h-9 w-full rounded-full border border-border bg-background px-3.5 text-xs text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-            />
-            <div className="flex gap-1 overflow-x-auto pb-1">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={cn(
-                    "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition-colors cursor-pointer",
-                    activeCategory === cat
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-surface-muted text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </CardHeader>
+      {/* Interactive Tool Rack */}
+      <ToolRackBar
+        activeTool={state.activeTool}
+        selectedItem={selectedItem}
+        onSelectTool={handleSelectTool}
+      />
 
-          <CardContent className="flex-1 space-y-2 overflow-y-auto p-3">
-            {loadingCatalog ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">
-                Loading PostgreSQL pantry...
-              </p>
-            ) : filteredCatalog.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">
-                No ingredients match that filter.
-              </p>
-            ) : (
-              filteredCatalog.map((ing) => (
-                <button
-                  key={ing.id}
-                  type="button"
-                  onClick={() => addIngredient(ing)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface-muted/40 p-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary-soft/35 cursor-pointer"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="h-8 w-8 shrink-0 rounded-xl border border-black/10 shadow-xs"
-                    style={{ backgroundColor: ing.colorHex }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-foreground">
-                      {ing.name}
+      {/* Contextual Action / Validation Feedback Banner */}
+      {state.feedback ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2 text-xs transition-colors",
+            state.feedback.tone === "success"
+              ? "border-secondary/35 bg-secondary-soft/75 text-secondary"
+              : state.feedback.tone === "warning" || state.feedback.tone === "error"
+              ? "border-accent-warm/45 bg-accent-warm-soft text-foreground"
+              : "border-border bg-surface text-foreground"
+          )}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">{state.feedback.message}</span>
+            {state.feedback.hint ? (
+              <span className="text-muted-foreground">· {state.feedback.hint}</span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "CLEAR_FEEDBACK" })}
+            className="text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      {/* Main 3-Column Interactive Studio Workbench */}
+      <div className="grid gap-4 xl:grid-cols-12">
+        {/* LEFT COLUMN: Pantry Catalog & Real Recipe Checklist */}
+        <Card className="flex max-h-[690px] flex-col overflow-hidden xl:col-span-3">
+          <div className="flex gap-1 border-b border-border/70 p-2">
+            {(["pantry", "recipe"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setLeftTab(tab)}
+                className={cn(
+                  "flex-1 rounded-xl px-3 py-2 text-xs font-semibold capitalize transition-colors cursor-pointer",
+                  leftTab === tab
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+                )}
+              >
+                {tab === "pantry" ? `Pantry (${catalog.length})` : `Recipes (${recipes.length})`}
+              </button>
+            ))}
+          </div>
+
+          {leftTab === "pantry" ? (
+            <>
+              <CardHeader className="space-y-2.5 border-b border-border/70 p-3">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search ingredients..."
+                  className="h-9 w-full rounded-full border border-border bg-background px-3 text-xs text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                />
+                <div className="flex gap-1 overflow-x-auto pb-1">
+                  {CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setActiveCategory(cat)}
+                      className={cn(
+                        "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-medium capitalize cursor-pointer",
+                        activeCategory === cat
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-surface-muted text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </CardHeader>
+
+              <CardContent className="flex-1 space-y-1.5 overflow-y-auto p-2.5">
+                {loadingData ? (
+                  <p className="py-8 text-center text-xs text-muted-foreground">
+                    Loading PostgreSQL pantry...
+                  </p>
+                ) : filteredCatalog.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-muted-foreground">
+                    No matching ingredients.
+                  </p>
+                ) : (
+                  filteredCatalog.map((ing) => {
+                    const def = getIngredientDef(ing);
+                    return (
+                      <button
+                        key={ing.id}
+                        type="button"
+                        onClick={() => dispatch({ type: "ADD_INGREDIENT", ingredient: ing })}
+                        className="flex w-full items-center gap-2.5 rounded-2xl border border-border bg-surface-muted/35 p-2 text-left transition-all hover:border-primary/40 hover:bg-primary-soft/35 cursor-pointer"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-7 w-7 shrink-0 rounded-lg border border-black/10 shadow-xs"
+                          style={{ backgroundColor: def.primaryColor }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-foreground">
+                            {ing.name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground tabular-nums">
+                            {ing.calories ?? "—"} kcal ·{" "}
+                            {def.canCut ? "Cut" : def.canPour ? "Pour" : "Measure"}
+                            {def.canCook ? " · Cook" : ""}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-primary">
+                          +
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </CardContent>
+            </>
+          ) : (
+            <CardContent className="flex-1 space-y-3 overflow-y-auto p-3">
+              {/* Recipe switcher */}
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Load PostgreSQL Recipe
+                </p>
+                <div className="space-y-1.5">
+                  {recipes.map((r) => {
+                    const active = state.activeRecipe?.id === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => dispatch({ type: "LOAD_RECIPE", recipe: r })}
+                        className={cn(
+                          "w-full rounded-2xl border p-2.5 text-left transition-colors cursor-pointer",
+                          active
+                            ? "border-primary bg-primary-soft/45"
+                            : "border-border bg-surface-muted/35 hover:border-border-strong"
+                        )}
+                      >
+                        <p className="text-xs font-semibold text-foreground">{r.title}</p>
+                        <p className="text-[10px] text-muted-foreground capitalize tabular-nums">
+                          {r.category} · {r.ingredients.length} ingredients ·{" "}
+                          {r.nutrition.perServing.calories ?? "—"} kcal/serv.
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Active Recipe Progress Checklist */}
+              {state.activeRecipe ? (
+                <div className="space-y-2 border-t border-border pt-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                      Ingredient Checklist
                     </p>
-                    <p className="text-[11px] text-muted-foreground capitalize tabular-nums">
-                      {ing.category} · {ing.calories ?? "—"} kcal/100g
-                    </p>
+                    <span className="text-[11px] font-semibold text-secondary tabular-nums">
+                      {progress.completionPercent}%
+                    </span>
                   </div>
-                  <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-primary">
-                    +
-                  </span>
-                </button>
-              ))
-            )}
-          </CardContent>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                    <div
+                      className="h-full rounded-full bg-secondary transition-all duration-300"
+                      style={{ width: `${progress.completionPercent}%` }}
+                    />
+                  </div>
+                  <ul className="space-y-1.5">
+                    {progress.checklist.map((item) => (
+                      <li
+                        key={item.ingredientId}
+                        className="rounded-xl border border-border bg-surface-muted/40 p-2 text-[11px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={cn("font-medium", !item.present && "text-primary")}>
+                            {item.present ? "✓ " : "○ "}
+                            {item.name}
+                          </span>
+                          <span className="text-muted-foreground tabular-nums">
+                            {item.requiredQty} {item.unit}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex gap-1 text-[9px] uppercase tracking-wider">
+                          <span className={item.prepped ? "text-secondary font-semibold" : "text-muted-foreground/60"}>
+                            Prep
+                          </span>
+                          <span>·</span>
+                          <span className={item.cooked ? "text-accent-warm font-semibold" : "text-muted-foreground/60"}>
+                            Cook
+                          </span>
+                          <span>·</span>
+                          <span className={item.plated ? "text-primary font-semibold" : "text-muted-foreground/60"}>
+                            Plate
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  {progress.missingNames.length > 0 ? (
+                    <p className="rounded-xl border border-accent-warm/40 bg-accent-warm-soft p-2 text-[10px]">
+                      Missing: {progress.missingNames.join(", ")}
+                    </p>
+                  ) : null}
+
+                  {state.activeRecipe.steps.length > 0 ? (
+                    <div className="space-y-1.5 border-t border-border pt-2.5">
+                      <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                        Recipe Steps
+                      </p>
+                      <ol className="space-y-1.5 text-[11px] text-muted-foreground">
+                        {state.activeRecipe.steps.map((s) => (
+                          <li key={s.id} className="leading-snug">
+                            <span className="font-semibold text-foreground">{s.stepNumber}.</span>{" "}
+                            {s.instructions}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </CardContent>
+          )}
         </Card>
 
-        {/* CENTER: Live 3D Three.js Kitchen Scene */}
+        {/* CENTER COLUMN: 3D 5-Station Scene + Station Camera Bar */}
         <div className="flex flex-col gap-3 xl:col-span-6">
-          <div className="relative h-[420px] w-full rounded-[1.75rem] border border-border shadow-[var(--shadow-elevated)] sm:h-[540px] xl:h-[580px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface px-3 py-2 shadow-[var(--shadow-soft)]">
+            <StationNavBar state={state} onSelectStation={handleSelectStation} />
+          </div>
+
+          <div className="relative h-[430px] w-full rounded-[1.75rem] border border-border shadow-[var(--shadow-elevated)] sm:h-[520px] xl:h-[560px]">
             <KitchenScene
-              items={items}
-              selectedUid={selectedUid}
-              onSelect={setSelectedUid}
+              state={state}
               isDark={theme === "dark"}
+              onSelectItem={(uid) => dispatch({ type: "SELECT_ITEM", uid })}
+              onSelectTool={handleSelectTool}
+              onDropAtStation={handleDropAtStation}
+              onCookTick={handleCookTick}
             />
 
-            <div className="pointer-events-none absolute top-4 left-4 flex flex-wrap gap-2">
-              <Badge variant="glass">
-                {items.length} {items.length === 1 ? "item" : "items"} on counter
-              </Badge>
-              {selectedUid ? (
-                (() => {
-                  const sel = items.find((i) => i.uid === selectedUid);
-                  return sel ? (
-                    <Badge variant="glass">
-                      Selected: {sel.ingredient.name} ({sel.quantity}
-                      {sel.unit})
-                    </Badge>
-                  ) : null;
-                })()
+            {/* Pure 2D Overlay HUD (ZERO Drei <Html> portals — React 19 safe) */}
+            <div className="pointer-events-none absolute top-3.5 right-3.5 left-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                <Badge variant="glass">
+                  {state.activeStation === "overview"
+                    ? "Panoramic View"
+                    : KITCHEN_STATIONS[state.activeStation].label}
+                </Badge>
+                <Badge variant="glass">
+                  {state.items.length} {state.items.length === 1 ? "item" : "items"}
+                </Badge>
+              </div>
+
+              {state.heldItemId ? (
+                <Badge variant="primary" className="shadow-md">
+                  Holding object — click a station pad to drop
+                </Badge>
+              ) : selectedItem ? (
+                <Badge variant="glass">
+                  {selectedItem.ingredient.name} · {selectedItem.prepState}
+                  {selectedItem.cookState !== "raw" ? ` · ${selectedItem.cookState}` : ""}
+                </Badge>
               ) : (
-                <Badge variant="glass">Drag to orbit · Scroll to zoom</Badge>
+                <Badge variant="glass">Keys 1–5 switch stations · 0 overview</Badge>
               )}
             </div>
 
-            <div className="pointer-events-none absolute right-4 bottom-4 left-4 flex items-center justify-between gap-2 text-[11px] text-white/90">
-              <span className="rounded-full bg-black/50 px-3 py-1 backdrop-blur-xs">
-                Stations: Chopping Board · Prep Bowl · Skillet
+            <div className="pointer-events-none absolute right-3.5 bottom-3.5 left-3.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/90">
+              <span className="rounded-full bg-black/55 px-3 py-1 backdrop-blur-xs">
+                {state.activeStation === "overview"
+                  ? "Pantry · Cutting · Mixing · Cooking · Plating"
+                  : KITCHEN_STATIONS[state.activeStation].subtitle}
               </span>
-              {items.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setItems([]);
-                    setSelectedUid(null);
-                  }}
-                  className="pointer-events-auto rounded-full bg-black/60 px-3 py-1 font-medium text-white backdrop-blur-xs hover:bg-black/80 cursor-pointer"
-                >
-                  Clear Counter
-                </button>
+              {state.animation ? (
+                <span className="rounded-full bg-primary px-3 py-1 font-semibold text-white shadow-sm">
+                  {state.animation.type === "cut"
+                    ? `Performing ${state.animation.prepAction ?? "cut"}...`
+                    : state.animation.type === "mix"
+                    ? "Mixing bowl ingredients..."
+                    : state.animation.type === "cook_stir"
+                    ? "Stirring cookware..."
+                    : state.animation.type === "garnish"
+                    ? "Applying garnish..."
+                    : "Plating dish..."}
+                </span>
               ) : null}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-2.5 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-1.5">
                 <span className="font-medium text-foreground">Category:</span>
                 <select
-                  value={category}
+                  value={state.recipeCategory}
                   onChange={(e) =>
-                    setCategory(e.target.value as "breakfast" | "lunch" | "dinner" | "snack")
+                    dispatch({
+                      type: "SET_RECIPE_META",
+                      category: e.target.value as "breakfast" | "lunch" | "dinner" | "snack",
+                    })
                   }
                   className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
                 >
@@ -478,169 +747,209 @@ export function VirtualKitchenStudio() {
                   type="number"
                   min={1}
                   max={20}
-                  value={servings}
-                  onChange={(e) => setServings(Math.max(1, Number(e.target.value) || 1))}
+                  value={state.servings}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "SET_RECIPE_META",
+                      servings: Math.max(1, Number(e.target.value) || 1),
+                    })
+                  }
                   className="w-14 rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground tabular-nums"
                 />
               </label>
             </div>
-
-            <span>
-              Demo prices &amp; USDA-inspired reference nutrition data.
+            <span className="tabular-nums">
+              Est. Order: <strong className="text-secondary">{formatCurrency(estimatedTotalCents)}</strong>
             </span>
           </div>
         </div>
 
-        {/* RIGHT: Active Basket + Live Deterministic Nutrition Engine */}
-        <Card className="flex max-h-[680px] flex-col overflow-hidden xl:col-span-3">
-          <CardHeader className="border-b border-border/70 p-4">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Live Nutrition</CardTitle>
-              <Badge variant={nutrition.isComplete ? "secondary" : "warm"}>
-                {nutrition.isComplete ? "Complete" : "Partial"}
-              </Badge>
-            </div>
+        {/* RIGHT COLUMN: Contextual Actions, Live Nutrition, & Activity Log */}
+        <Card className="flex max-h-[690px] flex-col overflow-hidden xl:col-span-3">
+          <div className="flex gap-1 border-b border-border/70 p-2">
+            {(["workspace", "nutrition", "log"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setRightTab(tab)}
+                className={cn(
+                  "flex-1 rounded-xl px-2 py-2 text-[11px] font-semibold capitalize transition-colors cursor-pointer",
+                  rightTab === tab
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+                )}
+              >
+                {tab === "workspace"
+                  ? "Prep & Cook"
+                  : tab === "nutrition"
+                  ? `${nutrition.perServing.calories ?? "—"} kcal`
+                  : `Log (${state.activityLog.length})`}
+              </button>
+            ))}
+          </div>
 
-            <div className="mt-3 rounded-2xl bg-primary-soft/75 p-3.5 text-center">
-              <p className="text-[10px] font-semibold tracking-[0.14em] text-primary uppercase">
-                Per Serving ({servings})
-              </p>
-              <p className="mt-0.5 font-display text-3xl font-medium text-foreground tabular-nums">
-                {nutrition.perServing.calories ?? "—"}{" "}
-                <span className="text-base font-normal text-muted-foreground">kcal</span>
-              </p>
-              <p className="mt-1 text-xs font-semibold text-secondary tabular-nums">
-                Est. Order Total: {formatCurrency(estimatedTotalCents)}
-              </p>
-            </div>
+          <CardContent className="flex-1 space-y-3 overflow-y-auto p-3">
+            {rightTab === "workspace" ? (
+              <>
+                {selectedItem ? (
+                  <SelectedIngredientPanel
+                    item={selectedItem}
+                    state={state}
+                    dispatch={dispatch}
+                  />
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                    Click any ingredient in the 3D scene or select one below to cut,
+                    measure, move, or rotate it.
+                  </div>
+                )}
 
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-secondary-soft p-2">
-                <p className="text-[10px] font-semibold text-secondary uppercase">Protein</p>
-                <p className="text-sm font-bold text-foreground tabular-nums">
-                  {nutrition.perServing.proteinGrams ?? "—"}g
-                </p>
-              </div>
-              <div className="rounded-xl bg-accent-warm-soft p-2">
-                <p className="text-[10px] font-semibold text-accent-warm uppercase">Carbs</p>
-                <p className="text-sm font-bold text-foreground tabular-nums">
-                  {nutrition.perServing.carbsGrams ?? "—"}g
-                </p>
-              </div>
-              <div className="rounded-xl bg-primary-soft p-2">
-                <p className="text-[10px] font-semibold text-primary uppercase">Fat</p>
-                <p className="text-sm font-bold text-foreground tabular-nums">
-                  {nutrition.perServing.fatGrams ?? "—"}g
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-2 flex justify-between text-[11px] text-muted-foreground tabular-nums">
-              <span>Fiber: {nutrition.perServing.fiberGrams ?? "—"}g</span>
-              <span>Sugar: {nutrition.perServing.sugarGrams ?? "—"}g</span>
-              <span>Sodium: {nutrition.perServing.sodiumMilligrams ?? "—"}mg</span>
-            </div>
-          </CardHeader>
-
-          <CardContent className="flex-1 space-y-2.5 overflow-y-auto p-3">
-            <p className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-              On Counter ({items.length})
-            </p>
-            {items.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
-                Click any ingredient from the Pantry Catalog to place it in the 3D kitchen.
-              </p>
-            ) : (
-              items.map((item) => {
-                const selected = item.uid === selectedUid;
-                return (
-                  <div
-                    key={item.uid}
-                    onClick={() => setSelectedUid(item.uid)}
-                    className={cn(
-                      "rounded-2xl border p-2.5 transition-colors cursor-pointer",
-                      selected
-                        ? "border-primary bg-primary-soft/35"
-                        : "border-border bg-surface-muted/40 hover:border-border-strong"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2">
+                {/* Quick Item Selector Chips */}
+                {state.items.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {state.items.map((item) => (
+                      <button
+                        key={item.uid}
+                        type="button"
+                        onClick={() => dispatch({ type: "SELECT_ITEM", uid: item.uid })}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium cursor-pointer",
+                          item.uid === state.selectedItemId
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-surface text-foreground hover:border-primary/40"
+                        )}
+                      >
                         <span
-                          className="h-3 w-3 shrink-0 rounded-full"
+                          className="h-2 w-2 rounded-full"
                           style={{ backgroundColor: item.ingredient.colorHex }}
                         />
-                        <span className="truncate text-xs font-semibold text-foreground">
-                          {item.ingredient.name}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${item.ingredient.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeItem(item.uid);
-                        }}
-                        className="text-xs text-muted-foreground hover:text-primary cursor-pointer"
-                      >
-                        ✕
+                        {item.ingredient.name.split(",")[0]}
                       </button>
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <input
-                        type="number"
-                        step="any"
-                        min="0.1"
-                        value={item.quantity}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) =>
-                          updateItem(item.uid, {
-                            quantity: Math.max(0.1, Number(e.target.value) || 0.1),
-                          })
-                        }
-                        className="h-8 w-20 rounded-lg border border-border bg-surface px-2 text-xs text-foreground tabular-nums"
-                      />
-                      <select
-                        value={item.unit}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) =>
-                          updateItem(item.uid, { unit: e.target.value as MeasurementUnit })
-                        }
-                        className="h-8 flex-1 rounded-lg border border-border bg-surface px-2 text-xs text-foreground"
-                      >
-                        {UNITS.map((u) => (
-                          <option key={u} value={u}>
-                            {u}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    ))}
                   </div>
-                );
-              })
-            )}
+                ) : null}
 
-            {nutrition.missingIngredients.length > 0 ? (
-              <div className="rounded-xl border border-accent-warm/30 bg-accent-warm-soft p-2.5 text-[11px] text-foreground">
-                <p className="font-semibold">Conversion note</p>
-                <p className="mt-0.5 text-muted-foreground">
-                  {nutrition.missingIngredients[0]?.name}:{" "}
-                  {nutrition.missingIngredients[0]?.reason}
-                </p>
+                <StationWorkflowPanel state={state} dispatch={dispatch} />
+              </>
+            ) : null}
+
+            {rightTab === "nutrition" ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm">Deterministic Nutrition</CardTitle>
+                  <Badge variant={nutrition.isComplete ? "secondary" : "warm"} className="text-[10px]">
+                    {nutrition.isComplete ? "Complete" : "Partial"}
+                  </Badge>
+                </div>
+
+                <div className="rounded-2xl bg-primary-soft/75 p-4 text-center">
+                  <p className="text-[10px] font-semibold tracking-[0.14em] text-primary uppercase">
+                    Per Serving ({state.servings})
+                  </p>
+                  <p className="mt-1 font-display text-3xl font-medium text-foreground tabular-nums">
+                    {nutrition.perServing.calories ?? "—"}{" "}
+                    <span className="text-sm font-normal text-muted-foreground">kcal</span>
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-secondary tabular-nums">
+                    Total batch: {nutrition.total.calories ?? "—"} kcal
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-secondary-soft p-2.5">
+                    <p className="text-[10px] font-semibold text-secondary uppercase">Protein</p>
+                    <p className="text-sm font-bold text-foreground tabular-nums">
+                      {nutrition.perServing.proteinGrams ?? "—"}g
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-accent-warm-soft p-2.5">
+                    <p className="text-[10px] font-semibold text-accent-warm uppercase">Carbs</p>
+                    <p className="text-sm font-bold text-foreground tabular-nums">
+                      {nutrition.perServing.carbsGrams ?? "—"}g
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-primary-soft p-2.5">
+                    <p className="text-[10px] font-semibold text-primary uppercase">Fat</p>
+                    <p className="text-sm font-bold text-foreground tabular-nums">
+                      {nutrition.perServing.fatGrams ?? "—"}g
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-xs tabular-nums">
+                  {[
+                    { label: "Fiber", value: `${nutrition.perServing.fiberGrams ?? "—"} g` },
+                    { label: "Sugar", value: `${nutrition.perServing.sugarGrams ?? "—"} g` },
+                    { label: "Sodium", value: `${nutrition.perServing.sodiumMilligrams ?? "—"} mg` },
+                  ].map((m) => (
+                    <div key={m.label} className="flex justify-between rounded-xl bg-surface-muted/55 px-3 py-2">
+                      <span className="text-muted-foreground">{m.label}</span>
+                      <span className="font-semibold text-foreground">{m.value}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {nutrition.missingIngredients.length > 0 ? (
+                  <div className="rounded-xl border border-accent-warm/35 bg-accent-warm-soft p-2.5 text-[11px]">
+                    <p className="font-semibold">Conversion / Unknown notes</p>
+                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                      {nutrition.missingIngredients.map((m) => (
+                        <li key={m.ingredientId}>
+                          {m.name}: {m.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {!user ? (
+                  <Link
+                    href="/login"
+                    className={buttonStyles({ variant: "outline", size: "sm", className: "w-full" })}
+                  >
+                    Sign in to Save &amp; Order
+                  </Link>
+                ) : null}
               </div>
             ) : null}
 
-            {!user ? (
-              <Link
-                href="/login"
-                className={buttonStyles({
-                  variant: "outline",
-                  size: "sm",
-                  className: "w-full mt-2",
-                })}
-              >
-                Sign in to Save &amp; Order
-              </Link>
+            {rightTab === "log" ? (
+              <div className="space-y-2">
+                <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Kitchen Activity Log
+                </p>
+                {state.activityLog.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-muted-foreground">
+                    Perform actions in the kitchen to see your timeline.
+                  </p>
+                ) : (
+                  state.activityLog.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="rounded-xl border border-border bg-surface-muted/40 p-2.5 text-[11px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "font-semibold",
+                            entry.tone === "success"
+                              ? "text-secondary"
+                              : entry.tone === "warning" || entry.tone === "error"
+                              ? "text-primary"
+                              : "text-foreground"
+                          )}
+                        >
+                          {entry.tone.toUpperCase()}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground tabular-nums">
+                          {entry.timeLabel}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-foreground">{entry.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
             ) : null}
           </CardContent>
         </Card>
@@ -664,7 +973,7 @@ export function VirtualKitchenStudio() {
                 Place Prototype Order
               </h2>
               <p className="text-xs text-muted-foreground">
-                Orders create an immutable recipe &amp; nutrition snapshot in PostgreSQL.
+                Creates an immutable recipe &amp; nutrition snapshot in PostgreSQL.
                 Payments are simulated locally.
               </p>
             </div>
@@ -672,7 +981,9 @@ export function VirtualKitchenStudio() {
             <div className="rounded-2xl bg-surface-muted p-4 text-sm">
               <p className="font-semibold text-foreground">{lastSavedRecipe.title}</p>
               <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                {servings} servings · {lastSavedRecipe.nutrition.perServing.calories ?? "—"} kcal/serv.
+                {state.servings} servings ·{" "}
+                {lastSavedRecipe.nutrition.perServing.calories ?? "—"} kcal/serv. ·{" "}
+                {state.garnishes.length} garnish{state.garnishes.length === 1 ? "" : "es"}
               </p>
             </div>
 
@@ -709,7 +1020,7 @@ export function VirtualKitchenStudio() {
 
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="md" onClick={() => setOrderModalOpen(false)}>
-                Keep Editing
+                Keep Cooking
               </Button>
               <Button
                 variant="primary"
